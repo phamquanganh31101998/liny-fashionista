@@ -8,7 +8,18 @@
                                      Redis ──► worker (Celery) : tách nền, gọi AI
 ```
 
-Đây là thiết kế đích. Hiện tại API mới kiểm tra kết nối và tạo bucket, worker mới có job `ping`.
+Đây là thiết kế đích. Hiện tại đã có bảng trong Postgres, nhưng API mới kiểm tra kết nối và tạo bucket, worker mới có job `ping`.
+
+## Database
+
+Định nghĩa ở [api/app/models.py](../api/app/models.py), migration ở `api/migrations/`. `make up` tự chạy migration trước khi bật API.
+
+- **`items`**: món đồ. Trạng thái `pending → processing → ready`, hoặc `failed`. Database không cho món đồ thành `ready` khi còn thiếu ảnh tách nền, loại, độ ấm, độ trang trọng hoặc thông tin đi mưa.
+- **`ai_calls`**: mỗi lần gọi AI một dòng, để theo dõi token và chi phí. Xoá món đồ thì chi phí vẫn còn.
+
+Loại và trạng thái lưu bằng `text` kèm `CHECK`, không dùng `ENUM` của Postgres, vì bớt một giá trị trong `ENUM` rất phiền.
+
+Bảng bộ đồ và lịch sử mặc sẽ thêm ở Phase 3, khi đã rõ cách gợi ý.
 
 ## Quyết định
 

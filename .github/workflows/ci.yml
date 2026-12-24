@@ -38,7 +38,7 @@ jobs:
           cat files.txt
           changed() { grep -qE "^(ALL$|\.github/workflows/|$1)" files.txt; }
           python=()
-          if changed 'api/'; then python+=(api); fi
+          if changed 'api/|compose\.yml'; then python+=(api); fi
           if changed 'worker/'; then python+=(worker); fi
           if changed 'web/'; then web=true; else web=false; fi
           if changed 'api/|worker/|web/|scripts/|compose\.yml|\.env\.example'; then stack=true; else stack=false; fi
@@ -73,6 +73,10 @@ jobs:
       - run: uv sync --locked
       - run: uv run ruff check .
       - run: uv run ruff format --check .
+      - name: Bật Postgres cho test
+        if: matrix.service == 'api'
+        working-directory: .
+        run: docker compose up -d --wait postgres-test
       - run: uv run pytest
 
   web:
@@ -117,6 +121,7 @@ jobs:
         with:
           source: .
           files: compose.yml
+          targets: api,worker,web # migrate dùng chung image với api
           load: true
           # Stage runtime luôn build lại, để lấy bản vá mới của hệ điều hành.
           set: |

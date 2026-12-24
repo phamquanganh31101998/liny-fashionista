@@ -1,0 +1,119 @@
+"""Bảng trong Postgres. Sửa file này xong thì tạo migration: make migration m="mô tả"."""
+
+import uuid
+from datetime import datetime
+from decimal import Decimal
+from enum import StrEnum
+
+from sqlalchemy import (
+    BigInteger,
+    CheckConstraint,
+    DateTime,
+    ForeignKey,
+    Identity,
+    MetaData,
+    Numeric,
+    SmallInteger,
+    Text,
+    func,
+    text,
+)
+from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+
+
+class ItemStatus(StrEnum):
+    PENDING = "pending"  # đã lưu ảnh, chờ worker
+    PROCESSING = "processing"
+    READY = "ready"
+    FAILED = "failed"
+
+
+class Category(StrEnum):
+    T_SHIRT = "t_shirt"  # áo cộc tay
+    LONG_SLEEVE = "long_sleeve"  # áo dài tay
+    SWEATER = "sweater"  # áo len
+    JACKET = "jacket"  # áo khoác
+    PUFFER = "puffer"  # áo phao
+    TROUSERS = "trousers"  # quần âu
+    JEANS = "jeans"  # quần jean
+    SKIRT = "skirt"  # chân váy
+    DRESS = "dress"  # váy liền
+    SHOES = "shoes"  # giày
+    BAG = "bag"  # túi
+    ACCESSORY = "accessory"  # phụ kiện
+
+
+def one_of(column: str, values: type[StrEnum]) -> str:
+    return f"{column} IN ({', '.join(repr(v.value) for v in values)})"
+
+
+class Base(DeclarativeBase):
+    # Thời gian luôn kèm múi giờ (timestamptz).
+    type_annotation_map = {datetime: DateTime(timezone=True)}
+    # Đặt tên cố định cho ràng buộc, để migration sau này sửa hoặc xoá được theo tên.
+    metadata = MetaData(
+        naming_convention={
+            "pk": "pk_%(table_name)s",
+            "fk": "fk_%(table_name)s_%(column_0_name)s",
+            "uq": "uq_%(table_name)s_%(column_0_name)s",
+            "ix": "ix_%(table_name)s_%(column_0_name)s",
+            "ck": "ck_%(table_name)s_%(constraint_name)s",
+        }
+    )
+
+
+class Item(Base):
+    """Một món đồ trong tủ. Các cột từ `category` trở đi do AI điền, người dùng sửa được."""
+
+    __tablename__ = "items"
+    __table_args__ = (
+        CheckConstraint(one_of("status", ItemStatus), name="status"),
+        CheckConstraint(one_of("category", Category), name="category"),
+        CheckConstraint("warmth BETWEEN 1 AND 5", name="warmth"),
+        CheckConstraint("formality BETWEEN 1 AND 5", name="formality"),
+        # Món đã sẵn sàng thì phải đủ thông tin để phối đồ.
+        CheckConstraint(
+            "status <> 'ready' OR (cutout_key IS NOT NULL AND category IS NOT NULL"
+            " AND warmth IS NOT NULL AND formality IS NOT NULL AND rain_ok IS NOT NULL)",
+            name="ready_is_complete",
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    status: Mapped[str] = mapped_column(Text, server_default=ItemStatus.PENDING.value)
+    error: Mapped[str | None] = mapped_column(Text)  # lý do khi status = failed
+
+    # Đường dẫn trong bucket, không phải URL.
+    image_key: Mapped[str] = mapped_column(Text)  # ảnh gốc
+    cutout_key: Mapped[str | None] = mapped_column(Text)  # ảnh đã tách nền
+
+    category: Mapped[str | None] = mapped_column(Text)
+    colors: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
+    pattern: Mapped[str | None] = mapped_column(Text)  # hoạ tiết
+    warmth: Mapped[int | None] = mapped_column(SmallInteger)  # 1 mát → 5 rất ấm
+    formality: Mapped[int | None] = mapped_column(SmallInteger)  # 1 ở nhà → 5 trang trọng
+    rain_ok: Mapped[bool | None]
+
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+
+class AiCall(Base):
+    """Mỗi lần gọi AI một dòng, kể cả lần lỗi, để biết tiền đi đâu."""
+
+    __tablename__ = "ai_calls"
+
+    id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
+    # Xoá món đồ thì vẫn giữ lại chi phí.
+    item_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("items.id", ondelete="SET NULL"))
+    purpose: Mapped[str] = mapped_column(Text)  # vd: classify
+    model: Mapped[str] = mapped_column(Text)
+    input_tokens: Mapped[int] = mapped_column(server_default="0")
+    output_tokens: Mapped[int] = mapped_column(server_default="0")
+    cost_usd: Mapped[Decimal] = mapped_column(Numeric(10, 6), server_default="0")
+    duration_ms: Mapped[int]
+    error: Mapped[str | None] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
