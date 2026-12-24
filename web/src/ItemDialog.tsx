@@ -1,9 +1,10 @@
-import { type FormEvent, useEffect, useRef, useState } from "react";
-import { deleteItem, imageUrl, type Item, updateItem } from "./api.ts";
-import { CATEGORIES, CATEGORY_LIST, type Category, FORMALITY, WARMTH } from "./labels.ts";
+import { type FormEvent, useRef, useState } from "react";
+import { type Category, deleteItem, imageUrl, type Item, updateItem } from "./api.ts";
+import { FORMALITY, NO_CATEGORY, WARMTH } from "./labels.ts";
+import { Sheet } from "./Sheet.tsx";
 import { isBusy } from "./useItems.ts";
 
-type Props = { item: Item; onChanged: () => Promise<void>; onClose: () => void };
+type Props = { item: Item; categories: Category[]; onChanged: () => Promise<void>; onClose: () => void };
 
 function LevelSelect({ name, label, levels, value }: { name: string; label: string; levels: string[]; value: number | null }) {
   return (
@@ -16,14 +17,10 @@ function LevelSelect({ name, label, levels, value }: { name: string; label: stri
   );
 }
 
-export function ItemDialog({ item, onChanged, onClose }: Props) {
+export function ItemDialog({ item, categories, onChanged, onClose }: Props) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!dialog.current?.open) dialog.current?.showModal();
-  }, []);
 
   async function run(action: () => Promise<void>) {
     setSaving(true);
@@ -49,7 +46,7 @@ export function ItemDialog({ item, onChanged, onClose }: Props) {
     }
     void run(() =>
       updateItem(item.id, {
-        category: text("category") as Category,
+        category_id: text("category") || null,
         colors,
         pattern: text("pattern") || null,
         warmth: Number(text("warmth")),
@@ -66,19 +63,11 @@ export function ItemDialog({ item, onChanged, onClose }: Props) {
   }
 
   return (
-    <dialog
-      ref={dialog}
-      aria-label="Chi tiết món đồ"
-      onClose={onClose}
-      onClick={(event) => {
-        if (event.target === dialog.current) dialog.current.close(); // chạm ra ngoài
-      }}
-    >
-      <div className="sheet">
+    <Sheet ref={dialog} label="Chi tiết món đồ" onClose={onClose}>
         <button type="button" className="close" onClick={() => dialog.current?.close()}>Đóng</button>
         <img src={imageUrl(item)} alt="Ảnh món đồ" />
 
-        {isBusy(item) && <p>Đang tách nền và phân loại, thường mất vài giây.</p>}
+        {isBusy(item) && <p>Đang tách nền và đọc thông tin món đồ, thường mất vài giây.</p>}
         {item.status === "failed" && (
           <div>
             <p className="error">{item.error ?? "Chưa xử lý được ảnh này"}</p>
@@ -90,10 +79,9 @@ export function ItemDialog({ item, onChanged, onClose }: Props) {
           <form id="item-form" onSubmit={save}>
             <label>
               Loại
-              <select name="category" defaultValue={item.category ?? undefined}>
-                {CATEGORY_LIST.map((category) => (
-                  <option key={category} value={category}>{CATEGORIES[category]}</option>
-                ))}
+              <select name="category" defaultValue={item.category?.id ?? ""}>
+                <option value="">{NO_CATEGORY}</option>
+                {categories.map(({ id, name }) => <option key={id} value={id}>{name}</option>)}
               </select>
             </label>
             <label>
@@ -122,7 +110,6 @@ export function ItemDialog({ item, onChanged, onClose }: Props) {
             <button type="submit" form="item-form" className="primary" disabled={saving}>Lưu</button>
           )}
         </div>
-      </div>
-    </dialog>
+    </Sheet>
   );
 }

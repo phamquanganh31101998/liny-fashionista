@@ -9,6 +9,7 @@ from app import queue
 from app.db import Db
 from app.models import (
     Category,
+    CategoryKind,
     Item,
     ItemStatus,
     OutfitRating,
@@ -25,18 +26,20 @@ router = APIRouter(prefix="/suggestions", tags=["suggestions"])
 # Worker bị kill giữa chừng thì yêu cầu không bao giờ xong, quá lâu thì coi như lỗi.
 GIVE_UP_AFTER = timedelta(minutes=10)
 
-# Phải giống luật bộ đồ trong worker/app/suggest.py (có test so hai bên).
-TOPS = {Category.T_SHIRT, Category.LONG_SLEEVE, Category.SWEATER}
-BOTTOMS = {Category.TROUSERS, Category.JEANS, Category.SKIRT}
 
-
-def can_dress(categories: set[str]) -> bool:
-    return Category.DRESS in categories or bool(categories & TOPS and categories & BOTTOMS)
+def can_dress(kinds: set[str]) -> bool:
+    """Có đủ món cho ít nhất một bộ. Giống can_dress trong worker/app/suggest.py."""
+    return CategoryKind.DRESS in kinds or {CategoryKind.TOP, CategoryKind.BOTTOM} <= kinds
 
 
 @router.post("", status_code=status.HTTP_202_ACCEPTED)
 def create_suggestion(body: SuggestionIn, db: Db) -> SuggestionOut:
-    ready = select(Item.category).where(Item.status == ItemStatus.READY).distinct()
+    ready = (
+        select(Category.kind)
+        .join(Item, Item.category_id == Category.id)
+        .where(Item.status == ItemStatus.READY)
+        .distinct()
+    )
     if not can_dress(set(db.scalars(ready))):
         raise HTTPException(
             status.HTTP_409_CONFLICT,

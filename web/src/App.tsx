@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
 import { SIGNED_OUT } from "./api.ts";
+import { Categories } from "./Categories.tsx";
 import { Login } from "./Login.tsx";
 import { Today } from "./Today.tsx";
 import { Wardrobe } from "./Wardrobe.tsx";
 
-type Tab = "today" | "wardrobe";
+const TABS = { today: "Hôm nay", wardrobe: "Tủ đồ", categories: "Phân loại" };
+
+type Tab = keyof typeof TABS;
 
 /** Cứ mở app; API báo chưa đăng nhập (hoặc hết phiên) thì chuyển sang màn hình đăng nhập. */
 export function App() {
@@ -26,10 +29,13 @@ export function App() {
 
   return (
     <>
-      {tab === "today" ? <Today onOpenWardrobe={() => open("wardrobe")} /> : <Wardrobe />}
+      {tab === "today" && <Today onOpenWardrobe={() => open("wardrobe")} />}
+      {tab === "wardrobe" && <Wardrobe />}
+      {tab === "categories" && <Categories />}
       <nav className="tabs" aria-label="Màn hình">
-        <button type="button" aria-current={tab === "today" ? "page" : undefined} onClick={() => open("today")}>Hôm nay</button>
-        <button type="button" aria-current={tab === "wardrobe" ? "page" : undefined} onClick={() => open("wardrobe")}>Tủ đồ</button>
+        {(Object.keys(TABS) as Tab[]).map((name) => (
+          <button key={name} type="button" aria-current={tab === name ? "page" : undefined} onClick={() => open(name)}>{TABS[name]}</button>
+        ))}
       </nav>
     </>
   );

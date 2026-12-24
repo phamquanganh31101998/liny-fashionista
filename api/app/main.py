@@ -8,6 +8,7 @@ from sqlalchemy import text
 
 from app.auth import require_user
 from app.auth import router as auth_router
+from app.categories import router as categories_router
 from app.clients import ensure_bucket, get_engine, get_redis, get_s3
 from app.config import get_settings
 from app.items import router as items_router
@@ -27,7 +28,13 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Liny Fashionista API", version="0.1.0", lifespan=lifespan)
 app.include_router(auth_router)
-for router in (items_router, today_router, suggestions_router, outfits_router):
+for router in (
+    items_router,
+    categories_router,
+    today_router,
+    suggestions_router,
+    outfits_router,
+):
     app.include_router(router, dependencies=[Depends(require_user)])
 
 

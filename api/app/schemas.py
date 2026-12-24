@@ -11,11 +11,39 @@ from pydantic import (
     model_validator,
 )
 
-from app.models import Category, ItemStatus, SuggestionStatus
+from app.models import CategoryKind, ItemStatus, SuggestionStatus
 
 Color = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
 Pattern = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
 Level = Annotated[int, Field(ge=1, le=5)]
+
+
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=40)]
+
+
+class CategoryIn(BaseModel):
+    """Món thêm vào loại này thì rời loại cũ, vì mỗi món chỉ thuộc một loại."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: Name
+    kind: CategoryKind
+    add_item_ids: list[uuid.UUID] = []
+    remove_item_ids: list[uuid.UUID] = []
+
+
+class CategoryOut(BaseModel):
+    id: uuid.UUID
+    name: str
+    kind: CategoryKind
+    item_count: int
+
+
+class CategoryRef(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    name: str
 
 
 class ItemOut(BaseModel):
@@ -25,7 +53,7 @@ class ItemOut(BaseModel):
     status: ItemStatus
     error: str | None
     has_cutout: bool
-    category: Category | None
+    category: CategoryRef | None
     colors: list[str]
     pattern: str | None
     warmth: int | None
@@ -39,7 +67,7 @@ class ItemPatch(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    category: Category | None = None
+    category_id: uuid.UUID | None = None  # null: bỏ khỏi loại đang có
     colors: Annotated[list[Color], Field(max_length=5)] | None = None
     pattern: Pattern | None = None
     warmth: Level | None = None
@@ -47,8 +75,8 @@ class ItemPatch(BaseModel):
     rain_ok: bool | None = None
 
     @model_validator(mode="after")
-    def only_pattern_can_be_cleared(self) -> Self:
-        for name in self.model_fields_set - {"pattern"}:
+    def required_fields_cannot_be_cleared(self) -> Self:
+        for name in self.model_fields_set - {"pattern", "category_id"}:
             if getattr(self, name) is None:
                 raise ValueError(f"{name} không được để trống")
         return self

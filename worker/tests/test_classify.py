@@ -1,31 +1,48 @@
-import ast
 import base64
 import io
-from pathlib import Path
 
 import pytest
 from PIL import Image
 from pydantic import ValidationError
 
-from app.classify import MOCK_SAMPLES, Category, Classification, mock_classify, to_data_url
+from app import ai
+from app.classify import MOCK_SAMPLES, Classification, classify, mock_classify, to_data_url
+from app.db import Category
+
+CATEGORIES = [Category("id-1", "Áo hai dây", "top"), Category("id-2", "Giày", "shoes")]
 
 
-def test_categories_match_the_api() -> None:
-    models = Path(__file__).parents[2] / "api/app/models.py"
-    enum = next(
-        node
-        for node in ast.parse(models.read_text()).body
-        if isinstance(node, ast.ClassDef) and node.name == "Category"
-    )
-    in_api = {n.value.value for n in enum.body if isinstance(n, ast.Assign)}
-    assert in_api == {c.value for c in Category}
+@pytest.fixture
+def answers(monkeypatch: pytest.MonkeyPatch):
+    """answers(n): AI chọn loại số n."""
+
+    def set_answer(number: int) -> None:
+        answer = Classification(category=number, **MOCK_SAMPLES[0][1])
+        monkeypatch.setattr(ai, "run", lambda *_, **__: answer)
+
+    return set_answer
+
+
+@pytest.mark.parametrize(
+    ("number", "category_id"), [(1, "id-1"), (2, "id-2"), (0, None), (3, None)]
+)
+def test_answer_becomes_a_real_category(answers, number, category_id) -> None:
+    answers(number)
+    fields = classify("1", b"image", CATEGORIES)
+    assert fields == MOCK_SAMPLES[0][1] | {"category_id": category_id}
+
+
+def test_works_without_any_category(answers) -> None:
+    answers(1)
+    assert classify("1", b"image", [])["category_id"] is None
 
 
 def test_mock_is_stable_and_varied() -> None:
     images = [bytes([i]) for i in range(100)]
-    results = [mock_classify(i) for i in images]
-    assert results == [mock_classify(i) for i in images]
-    assert len({r.category for r in results}) == len(MOCK_SAMPLES)
+    results = [mock_classify(i, CATEGORIES) for i in images]
+    assert results == [mock_classify(i, CATEGORIES) for i in images]
+    assert len({r.colors[0] + str(r.pattern) for r in results}) > 5
+    assert {r.category for r in results} == {0, 2}  # chỉ "Giày" trùng tên với mẫu
 
 
 def test_photo_is_shrunk_and_put_on_grey() -> None:
@@ -43,8 +60,8 @@ def test_photo_is_shrunk_and_put_on_grey() -> None:
 
 
 @pytest.mark.parametrize(
-    "change", [{"category": "pyjamas"}, {"warmth": 6}, {"colors": []}, {"brand": "x"}]
+    "change", [{"category": -1}, {"warmth": 6}, {"colors": []}, {"brand": "x"}]
 )
 def test_bad_results_are_rejected(change) -> None:
     with pytest.raises(ValidationError):
-        Classification.model_validate(MOCK_SAMPLES[0].model_dump() | change)
+        Classification.model_validate({"category": 1} | MOCK_SAMPLES[0][1] | change)

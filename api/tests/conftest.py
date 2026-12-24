@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 from alembic import command
 from alembic.config import Config
-from sqlalchemy import Engine, create_engine, text
+from sqlalchemy import Engine, create_engine, select, text
 from sqlalchemy.orm import Session
 
 from app.models import Category, Item, ItemStatus
@@ -41,10 +41,14 @@ def ready_item(**overrides: object) -> Item:
         "status": ItemStatus.READY,
         "image_key": "original/1.jpg",
         "cutout_key": "cutout/1.webp",
-        "category": Category.PUFFER,
         "colors": ["đỏ", "đen"],
         "warmth": 5,
         "formality": 2,
         "rain_ok": True,
     }
     return Item(**(values | overrides))
+
+
+def default_category(db: Session, name: str) -> Category:
+    """Một trong các loại migration tạo sẵn."""
+    return db.scalars(select(Category).where(Category.name == name)).one()

@@ -1,11 +1,21 @@
-import type { Category } from "./labels.ts";
+import type { Kind } from "./labels.ts";
+
+export type Category = { id: string; name: string; kind: Kind; item_count: number };
+
+export type CategoryInput = {
+  name: string;
+  kind: Kind;
+  add_item_ids: string[];
+  remove_item_ids: string[];
+};
 
 export type Item = {
   id: string;
   status: "pending" | "processing" | "ready" | "failed";
   error: string | null;
   has_cutout: boolean;
-  category: Category | null;
+  /** null khi chưa phân loại. */
+  category: Pick<Category, "id" | "name"> | null;
   colors: string[];
   pattern: string | null;
   warmth: number | null;
@@ -13,7 +23,7 @@ export type Item = {
   rain_ok: boolean | null;
 };
 
-export type ItemPatch = Pick<Item, "category" | "colors" | "pattern" | "warmth" | "formality" | "rain_ok">;
+export type ItemPatch = Pick<Item, "colors" | "pattern" | "warmth" | "formality" | "rain_ok"> & { category_id: string | null };
 
 export type Today = {
   day: string;
@@ -77,9 +87,11 @@ export async function listItems(): Promise<Item[]> {
   return (await request("/items")).json();
 }
 
-export async function uploadItem(image: File): Promise<void> {
+/** `categoryId` là null thì để AI phân loại. */
+export async function uploadItem(image: File, categoryId: string | null): Promise<void> {
   const body = new FormData();
   body.append("image", image);
+  if (categoryId) body.append("category_id", categoryId);
   await request("/items", { method: "POST", body });
 }
 
@@ -93,6 +105,23 @@ export async function updateItem(id: string, patch: ItemPatch): Promise<void> {
 
 export async function deleteItem(id: string): Promise<void> {
   await request(`/items/${id}`, { method: "DELETE" });
+}
+
+export async function listCategories(): Promise<Category[]> {
+  return (await request("/categories")).json();
+}
+
+/** `id` là null thì tạo loại mới. */
+export async function saveCategory(id: string | null, input: CategoryInput): Promise<void> {
+  await request(id ? `/categories/${id}` : "/categories", {
+    method: id ? "PUT" : "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(input),
+  });
+}
+
+export async function deleteCategory(id: string): Promise<void> {
+  await request(`/categories/${id}`, { method: "DELETE" });
 }
 
 export async function readToday(): Promise<Today> {

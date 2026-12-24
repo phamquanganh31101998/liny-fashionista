@@ -2,13 +2,14 @@ import logging
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile, status
+from fastapi import APIRouter, Depends, Form, HTTPException, Response, UploadFile, status
 from sqlalchemy import delete, select
 
 from app import queue, storage
+from app.categories import get_category
 from app.db import Db
 from app.images import UnsupportedImage, normalize
-from app.models import Category, Item, ItemStatus
+from app.models import Item, ItemStatus
 from app.schemas import ItemOut, ItemPatch
 
 log = logging.getLogger(__name__)
@@ -37,7 +38,11 @@ def delete_files(*keys: str | None) -> None:
 
 
 @router.post("", status_code=status.HTTP_202_ACCEPTED)
-def create_item(image: UploadFile, db: Db) -> ItemOut:
+def create_item(
+    image: UploadFile, db: Db, category_id: Annotated[uuid.UUID | None, Form()] = None
+) -> ItemOut:
+    """Có `category_id` thì giữ đúng loại đó, AI chỉ điền phần còn lại."""
+    category = get_category(category_id, db) if category_id else None
     data = image.file.read(MAX_UPLOAD_BYTES + 1)
     if len(data) > MAX_UPLOAD_BYTES:
         raise HTTPException(status.HTTP_413_CONTENT_TOO_LARGE, "Ảnh tối đa 10MB")
@@ -47,7 +52,7 @@ def create_item(image: UploadFile, db: Db) -> ItemOut:
         raise HTTPException(status.HTTP_415_UNSUPPORTED_MEDIA_TYPE, str(exc)) from exc
 
     item_id = uuid.uuid4()
-    item = Item(id=item_id, image_key=f"original/{item_id}.jpg")
+    item = Item(id=item_id, image_key=f"original/{item_id}.jpg", category=category)
     storage.put(item.image_key, jpeg, "image/jpeg")
     db.add(item)
     # Lưu xong mới gửi job, để worker chắc chắn đọc được món đồ.
@@ -67,10 +72,10 @@ def create_item(image: UploadFile, db: Db) -> ItemOut:
 
 
 @router.get("")
-def list_items(db: Db, category: Category | None = None) -> list[ItemOut]:
+def list_items(db: Db, category_id: uuid.UUID | None = None) -> list[ItemOut]:
     query = select(Item).order_by(Item.created_at.desc(), Item.id)
-    if category is not None:
-        query = query.where(Item.category == category)
+    if category_id is not None:
+        query = query.where(Item.category_id == category_id)
     return [ItemOut.model_validate(item) for item in db.scalars(query)]
 
 
@@ -105,7 +110,11 @@ def update_item(item: FoundItem, patch: ItemPatch, db: Db) -> ItemOut:
     if item.status != ItemStatus.READY:
         # Worker sắp ghi đè, nên sửa lúc này sẽ mất.
         raise HTTPException(status.HTTP_409_CONFLICT, "Món đồ chưa xử lý xong, chưa sửa được")
-    for name, value in patch.model_dump(exclude_unset=True).items():
+    values = patch.model_dump(exclude_unset=True)
+    if "category_id" in values:
+        category_id = values.pop("category_id")
+        item.category = get_category(category_id, db) if category_id else None
+    for name, value in values.items():
         setattr(item, name, value)
     db.commit()
     return ItemOut.model_validate(item)

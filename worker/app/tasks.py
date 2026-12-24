@@ -72,9 +72,8 @@ def run_steps(item_id: str) -> None:
     cutout = storage.get(item.cutout_key) if item.cutout_key else cut_out(item_id, item.image_key)
     if cutout is None:
         return
-    fields = classify(item_id, cutout).model_dump(mode="json")
-    if db.finish(item_id, fields):
-        log.info("Món đồ %s: phân loại xong, %s", item_id, fields["category"])
+    if db.finish(item_id, classify(item_id, cutout, db.load_categories())):
+        log.info("Món đồ %s: phân loại xong", item_id)
 
 
 def cut_out(item_id: str, image_key: str) -> bytes | None:

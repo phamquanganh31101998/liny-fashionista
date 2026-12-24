@@ -16,6 +16,14 @@ class ItemFiles(NamedTuple):
     cutout_key: str | None
 
 
+class Category(NamedTuple):
+    """Một loại trong bảng categories, do người dùng tự quản lý."""
+
+    id: str
+    name: str
+    kind: str
+
+
 def connect() -> psycopg.Connection:
     # Bỏ phần "+psycopg" chỉ SQLAlchemy hiểu. Mỗi job vài câu lệnh nên không cần pool.
     url = get_settings().database_url.replace("+psycopg", "", 1)
@@ -46,7 +54,10 @@ def finish(item_id: str, fields: dict[str, Any]) -> bool:
     """Lưu kết quả phân loại và chuyển sang ready. False: đã bị xoá, hoặc job khác đã làm xong."""
     with connect() as conn:
         cursor = conn.execute(
-            "UPDATE items SET status = 'ready', category = %(category)s, colors = %(colors)s,"
+            "UPDATE items SET status = 'ready', colors = %(colors)s,"
+            # Loại người dùng chọn lúc chụp thì giữ nguyên. Loại AI chọn có thể vừa bị xoá.
+            " category_id = COALESCE(category_id,"
+            " (SELECT id FROM categories WHERE id = %(category_id)s)),"
             " pattern = %(pattern)s, warmth = %(warmth)s, formality = %(formality)s,"
             " rain_ok = %(rain_ok)s, updated_at = now()"
             " WHERE id = %(id)s AND status = 'processing'",
@@ -91,20 +102,24 @@ def items_to_reclassify() -> list[tuple[str, str, dict[str, Any]]]:
     """(id, status, kết quả) của món có lần phân loại gần nhất là mock, hoặc lỗi sau tách nền."""
     with connect() as conn:
         rows = conn.execute(
-            "SELECT id::text, status, category, colors, pattern, warmth, formality, rain_ok"
-            " FROM items WHERE cutout_key IS NOT NULL AND (status = 'failed'"
+            "SELECT items.id::text, status, c.name, colors, pattern, warmth, formality, rain_ok"
+            " FROM items LEFT JOIN categories c ON c.id = category_id"
+            " WHERE cutout_key IS NOT NULL AND (status = 'failed'"
             " OR status IN ('ready', 'pending') AND 'mock' = (SELECT model FROM ai_calls"
             " WHERE item_id = items.id AND purpose = 'classify' ORDER BY ai_calls.id DESC LIMIT 1))"
-            " ORDER BY created_at"
+            " ORDER BY items.created_at"
         ).fetchall()
     names = ("category", "colors", "pattern", "warmth", "formality", "rain_ok")
     return [(row[0], row[1], dict(zip(names, row[2:], strict=True))) for row in rows]
 
 
 def requeue(item_id: str) -> None:
+    """Món đã xong thì bỏ loại đang có (kết quả giả). Món lỗi thì loại là do người dùng chọn."""
     with connect() as conn:
         conn.execute(
-            "UPDATE items SET status = 'pending', error = NULL, updated_at = now() WHERE id = %s",
+            "UPDATE items SET status = 'pending', error = NULL, updated_at = now(),"
+            " category_id = CASE WHEN status = 'ready' THEN NULL ELSE category_id END"
+            " WHERE id = %s",
             (item_id,),
         )
 
@@ -131,13 +146,21 @@ def load_suggestion(suggestion_id: str) -> dict[str, Any] | None:
         )
 
 
+def load_categories() -> list[Category]:
+    with connect() as conn:
+        rows = conn.execute("SELECT id::text, name, kind FROM categories ORDER BY created_at, name")
+        return [Category(*row) for row in rows]
+
+
 def ready_items() -> list[dict[str, Any]]:
+    """Các món có thể phối. Món chưa phân loại thì không biết mặc ở đâu nên bỏ qua."""
     with connect() as conn:
         return (
             conn.cursor(row_factory=dict_row)
             .execute(
-                "SELECT id::text, category, colors, pattern, warmth, formality, rain_ok"
-                " FROM items WHERE status = 'ready' ORDER BY created_at, id"
+                "SELECT items.id::text, c.name AS category, c.kind, colors, pattern, warmth,"
+                " formality, rain_ok FROM items JOIN categories c ON c.id = category_id"
+                " WHERE status = 'ready' ORDER BY items.created_at, items.id"
             )
             .fetchall()
         )

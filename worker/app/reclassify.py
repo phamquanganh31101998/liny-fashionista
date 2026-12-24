@@ -13,7 +13,7 @@ from app.tasks import process_item
 
 def untouched(fields: dict) -> bool:
     """Còn y nguyên một mẫu giả. Khác đi nghĩa là người dùng đã sửa, không được ghi đè."""
-    return any(fields == s.model_dump(mode="json") for s in MOCK_SAMPLES)
+    return any(fields == {"category": name} | sample for name, sample in MOCK_SAMPLES)
 
 
 def main() -> int:

@@ -99,7 +99,7 @@ def get_client() -> OpenAI:
 def ask[T: BaseModel](
     answer_type: type[T],
     instructions: str,
-    content: dict[str, Any],
+    content: list[dict[str, Any]],
     *,
     effort: Literal["low", "medium"] = "low",
     max_output_tokens: int = 2000,  # gồm cả phần suy luận; chặn trên cho chi phí một lần gọi
@@ -108,7 +108,7 @@ def ask[T: BaseModel](
         response = get_client().responses.create(
             model=MODEL,
             instructions=instructions,
-            input=[{"role": "user", "content": [content]}],
+            input=[{"role": "user", "content": content}],
             text={
                 "format": {
                     "type": "json_schema",

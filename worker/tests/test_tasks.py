@@ -6,9 +6,10 @@ from openai import APITimeoutError
 
 from app import db, storage, tasks
 from app.ai import AiUnavailable
-from app.classify import MOCK_SAMPLES
 from app.cutout import NothingFound
 from app.db import ItemFiles
+
+FIELDS = {"category_id": "c1", "warmth": 3}
 
 
 class World:
@@ -41,11 +42,12 @@ def world(monkeypatch: pytest.MonkeyPatch) -> World:
     monkeypatch.setattr(db, "save_cutout", world.save_cutout)
     monkeypatch.setattr(db, "finish", world.finish)
     monkeypatch.setattr(db, "fail", world.fail)
+    monkeypatch.setattr(db, "load_categories", list)
     monkeypatch.setattr(storage, "get", world.files.__getitem__)
     monkeypatch.setattr(storage, "put", lambda key, data, _: world.files.update({key: data}))
     monkeypatch.setattr(storage, "delete", world.files.pop)
     monkeypatch.setattr(tasks, "remove_background", lambda data: data + b" cut")
-    monkeypatch.setattr(tasks, "classify", lambda *_: MOCK_SAMPLES[0])
+    monkeypatch.setattr(tasks, "classify", lambda *_: FIELDS)
     return world
 
 
@@ -74,7 +76,7 @@ def test_saves_the_cutout_and_the_classification(world) -> None:
     run()
     assert world.item.cutout_key == "cutout/1.webp"
     assert world.files["cutout/1.webp"] == b"photo cut"
-    assert world.result["category"] == "t_shirt"
+    assert world.result == FIELDS
     assert world.error is None
 
 
@@ -88,7 +90,7 @@ def test_second_run_does_not_cut_again(world, monkeypatch) -> None:
     run()
     monkeypatch.setattr(tasks, "remove_background", raising(AssertionError()))
     seen = []
-    monkeypatch.setattr(tasks, "classify", lambda _, image: seen.append(image) or MOCK_SAMPLES[0])
+    monkeypatch.setattr(tasks, "classify", lambda _, image, __: seen.append(image) or FIELDS)
     run()
     assert seen == [b"photo cut"]
 

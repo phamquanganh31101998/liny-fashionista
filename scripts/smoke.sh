@@ -18,10 +18,11 @@ echo; echo "OK  api"
 code=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$web/api/items")
 if [ "$code" != 401 ]; then echo "LỖI: chưa đăng nhập mà /items trả $code" >&2; exit 1; fi
 
-user="smoke-$RANDOM$RANDOM" password=$(openssl rand -hex 16) jar=$(mktemp) item='' suggestion=''
+user="smoke-$RANDOM$RANDOM" password=$(openssl rand -hex 16) jar=$(mktemp) item='' suggestion='' category=''
 # shellcheck disable=SC2317,SC2329 # được gọi qua trap
 cleanup() {
   if [ -n "$suggestion" ]; then api -X DELETE "$web/api/suggestions/$suggestion" || true; fi
+  if [ -n "$category" ]; then api -X DELETE "$web/api/categories/$category" || true; fi
   if [ -n "$item" ]; then api -X DELETE "$web/api/items/$item" || true; fi
   docker compose exec -T api python -m app.users remove "$user" || true
   rm -f "$jar"
@@ -60,8 +61,10 @@ wait_ready "items/$item"
 api -o /dev/null "$web/api/items/$item/cutout"
 echo "OK  worker"
 
-# Sửa thành váy liền, để một món là đủ một bộ. Thời tiết có thể thiếu, vẫn phải gợi ý được.
-api -o /dev/null -X PATCH --json '{"category":"dress"}' "$web/api/items/$item"
+# Xếp vào một loại tạm dùng như váy liền, để một món là đủ một bộ. Thời tiết có thể thiếu, vẫn phải gợi ý được.
+created=$(api --json "{\"name\":\"$user\",\"kind\":\"dress\",\"add_item_ids\":[\"$item\"]}" "$web/api/categories")
+category=$(sed -E 's/^\{"id":"([^"]+)".*/\1/' <<<"$created")
+echo "OK  category"
 created=$(api --json '{"wish":"smoke"}' "$web/api/suggestions")
 suggestion=$(sed -E 's/^\{"id":"([^"]+)".*/\1/' <<<"$created")
 wait_ready suggestions/latest
