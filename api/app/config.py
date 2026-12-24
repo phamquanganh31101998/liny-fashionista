@@ -14,6 +14,8 @@ class Settings(BaseSettings):
     # Storage local không kiểm tra khoá, nhưng boto3 vẫn cần có giá trị để ký request.
     s3_access_key: str = "local"
     s3_secret_key: str = "local"
+    # Cookie đăng nhập chỉ gửi qua HTTPS. Chỉ tắt khi chạy local bằng HTTP.
+    cookie_secure: bool = True
 
 
 @lru_cache

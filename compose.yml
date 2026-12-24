@@ -82,6 +82,7 @@ services:
     image: liny-fashionista-api:local
     environment:
       <<: *common-env
+      COOKIE_SECURE: "false" # local chạy HTTP; lên server phải để mặc định (true)
     ports:
       - "127.0.0.1:${API_PORT:-8000}:8000" # chỉ máy này gọi thẳng được, điện thoại đi qua web
     depends_on:

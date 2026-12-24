@@ -15,6 +15,9 @@ export type Item = {
 
 export type ItemPatch = Pick<Item, "category" | "colors" | "pattern" | "warmth" | "formality" | "rain_ok">;
 
+/** Sự kiện trên `window` khi API báo chưa đăng nhập. */
+export const SIGNED_OUT = "signed-out";
+
 /** Gọi API, lỗi thì ném ra câu tiếng Việt để hiện thẳng cho người dùng. */
 async function request(path: string, init?: RequestInit): Promise<Response> {
   let response: Response;
@@ -24,11 +27,25 @@ async function request(path: string, init?: RequestInit): Promise<Response> {
     throw new Error("Không kết nối được máy chủ");
   }
   if (response.ok) return response;
+  if (response.status === 401) window.dispatchEvent(new Event(SIGNED_OUT));
   if (response.status === 413) throw new Error("Ảnh tối đa 10MB");
   // API trả `detail` là câu tiếng Việt, riêng lỗi 422 là danh sách kỹ thuật.
   const body = await response.json().catch(() => null);
   if (typeof body?.detail === "string") throw new Error(body.detail);
   throw new Error(response.status === 422 ? "Thông tin chưa hợp lệ" : "Máy chủ gặp lỗi, thử lại sau");
+}
+
+export async function login(username: string, password: string): Promise<void> {
+  await request("/auth/login", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ username, password }),
+  });
+}
+
+export async function logout(): Promise<void> {
+  await request("/auth/logout", { method: "POST" });
+  window.dispatchEvent(new Event(SIGNED_OUT));
 }
 
 export async function listItems(): Promise<Item[]> {

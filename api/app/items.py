@@ -1,14 +1,12 @@
 import logging
 import uuid
-from collections.abc import Iterator
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Response, UploadFile, status
 from sqlalchemy import delete, select
-from sqlalchemy.orm import Session
 
 from app import queue, storage
-from app.clients import get_engine
+from app.db import Db
 from app.images import UnsupportedImage, normalize
 from app.models import Category, Item, ItemStatus
 from app.schemas import ItemOut, ItemPatch
@@ -17,14 +15,6 @@ log = logging.getLogger(__name__)
 router = APIRouter(prefix="/items", tags=["items"])
 
 MAX_UPLOAD_BYTES = 10 * 1024 * 1024  # nginx chặn ở 11MB, nên API là nơi trả lỗi rõ ràng
-
-
-def get_db() -> Iterator[Session]:
-    with Session(get_engine(), expire_on_commit=False) as session:
-        yield session
-
-
-Db = Annotated[Session, Depends(get_db)]
 
 
 def get_item(item_id: uuid.UUID, db: Db) -> Item:

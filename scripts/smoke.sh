@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Kiểm tra stack đang chạy: trang web, API (Postgres, Redis, storage), và một ảnh đi hết đường tách nền, phân loại.
+# Kiểm tra stack đang chạy: trang web, API (Postgres, Redis, storage), đăng nhập, và một ảnh đi hết đường tách nền, phân loại.
+# Dùng một tài khoản tạm, xong thì xoá.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -13,6 +14,23 @@ echo "OK  web"
 curl -fsS --max-time 15 "$web/api/readyz"
 echo; echo "OK  api"
 
+# Chưa đăng nhập thì không xem được gì.
+code=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$web/api/items")
+if [ "$code" != 401 ]; then echo "LỖI: chưa đăng nhập mà /items trả $code" >&2; exit 1; fi
+
+user="smoke-$RANDOM$RANDOM" password=$(openssl rand -hex 16) jar=$(mktemp) item=
+# shellcheck disable=SC2317,SC2329 # được gọi qua trap
+cleanup() {
+  if [ -n "$item" ]; then api -X DELETE "$web/api/items/$item" || true; fi
+  docker compose exec -T api python -m app.users remove "$user" || true
+  rm -f "$jar"
+}
+api() { curl -fsS --max-time 15 -b "$jar" "$@"; }
+trap cleanup EXIT
+docker compose exec -T api python -m app.users set "$user" <<<"$password" >/dev/null
+api -c "$jar" --json @- "$web/api/auth/login" <<<"{\"username\":\"$user\",\"password\":\"$password\"}"
+echo "OK  login"
+
 # Ảnh áo đỏ vẽ sẵn, đi hết đường thật: nginx → API → storage, Redis → worker → model → storage.
 created=$(docker compose exec -T worker python -c '
 import sys
@@ -21,16 +39,15 @@ image = Image.new("RGB", (600, 800), (190, 170, 140))
 ImageDraw.Draw(image).polygon(
     [(200, 200), (400, 200), (520, 330), (440, 390), (410, 350), (410, 640),
      (190, 640), (190, 350), (160, 390), (80, 330)], fill=(170, 30, 40))
-image.save(sys.stdout.buffer, "PNG")' | curl -fsS --max-time 15 -F 'image=@-;filename=smoke.png' "$web/api/items")
+image.save(sys.stdout.buffer, "PNG")' | api -F 'image=@-;filename=smoke.png' "$web/api/items")
 item=$(sed -E 's/.*"id":"([^"]+)".*/\1/' <<<"$created")
-trap 'curl -fsS --max-time 15 -X DELETE "$web/api/items/$item"' EXIT
-curl -fsS --max-time 15 -o /dev/null "$web/api/items/$item/image"
+api -o /dev/null "$web/api/items/$item/image"
 echo "OK  upload"
 
 for _ in $(seq 60); do
-  state=$(curl -fsS --max-time 15 "$web/api/items/$item")
+  state=$(api "$web/api/items/$item")
   if grep -qF '"status":"ready"' <<<"$state"; then
-    curl -fsS --max-time 15 -o /dev/null "$web/api/items/$item/cutout"
+    api -o /dev/null "$web/api/items/$item/cutout"
     echo "OK  worker"
     exit 0
   fi

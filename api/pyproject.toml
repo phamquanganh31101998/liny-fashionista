@@ -5,6 +5,7 @@ description = "REST API của Liny Fashionista"
 requires-python = ">=3.13,<3.14"
 dependencies = [
     "alembic>=1.14",
+    "argon2-cffi>=25.1",
     "boto3>=1.35",
     "celery[redis]>=5.4",
     "fastapi>=0.115",

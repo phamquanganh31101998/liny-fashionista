@@ -29,10 +29,15 @@ main {
   padding: calc(env(safe-area-inset-top) + 1.25rem) 1rem calc(env(safe-area-inset-bottom) + 6.5rem);
 }
 
-header { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 1rem; }
+header { display: flex; align-items: baseline; gap: 0.75rem; margin-bottom: 1rem; }
 header p { color: var(--muted); }
+header button { min-height: 2.75rem; margin-left: auto; padding: 0; color: var(--muted); }
 h1 { font-size: 2rem; line-height: 1.2; letter-spacing: -0.02em; }
 h2 { font-size: 1.25rem; margin-bottom: 0.25rem; }
+
+.login { max-width: 24rem; padding-top: 14vh; }
+.login > img { display: block; width: 5rem; height: 5rem; margin-bottom: 1rem; border-radius: 1.125rem; }
+.login h1 { margin-bottom: 1.5rem; }
 
 .empty { padding: 28vh 1.5rem 0; text-align: center; color: var(--muted); }
 .empty h2 { color: var(--ink); }
