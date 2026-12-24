@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Kiểm tra stack đang chạy: trang web, API (Postgres, Redis, storage), và một ảnh đi hết đường tách nền.
+# Kiểm tra stack đang chạy: trang web, API (Postgres, Redis, storage), và một ảnh đi hết đường tách nền, phân loại.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -27,7 +27,7 @@ echo "OK  upload"
 
 for _ in $(seq 60); do
   state=$(curl -fsS --max-time 15 "$web/api/items/$item")
-  if grep -qF '"has_cutout":true' <<<"$state"; then
+  if grep -qF '"status":"ready"' <<<"$state"; then
     curl -fsS --max-time 15 -o /dev/null "$web/api/items/$item/cutout"
     echo "OK  worker"
     exit 0
@@ -35,5 +35,5 @@ for _ in $(seq 60); do
   if grep -qF '"status":"failed"' <<<"$state"; then break; fi
   sleep 1
 done
-echo "LỖI: worker không tách nền được: $state" >&2
+echo "LỖI: worker không xử lý được ảnh: $state" >&2
 exit 1
