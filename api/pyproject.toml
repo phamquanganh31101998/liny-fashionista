@@ -6,9 +6,13 @@ requires-python = ">=3.13,<3.14"
 dependencies = [
     "alembic>=1.14",
     "boto3>=1.35",
+    "celery[redis]>=5.4",
     "fastapi>=0.115",
+    "pillow>=11",
+    "pillow-heif>=0.21",
     "psycopg[binary]>=3.2",
     "pydantic-settings>=2.6",
+    "python-multipart>=0.0.18",
     "redis>=5.2",
     "sqlalchemy>=2.0",
     "uvicorn[standard]>=0.32",

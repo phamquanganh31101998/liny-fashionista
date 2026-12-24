@@ -8,7 +8,7 @@
                                      Redis ──► worker (Celery) : tách nền, gọi AI
 ```
 
-Đây là thiết kế đích. Hiện tại đã có bảng trong Postgres, nhưng API mới kiểm tra kết nối và tạo bucket, worker mới có job `ping`.
+Đây là thiết kế đích. Hiện tại API đã nhận ảnh và gửi job, nhưng worker mới có job `ping`.
 
 ## Database
 
@@ -24,6 +24,8 @@ Bảng bộ đồ và lịch sử mặc sẽ thêm ở Phase 3, khi đã rõ cá
 ## Quyết định
 
 - **`api` và `worker` là hai image riêng.** Thư viện tách nền nặng, chỉ worker cần. API giữ nhẹ để build và khởi động nhanh, và hai bên scale độc lập.
-- **API gửi job theo tên task**, không import code của worker.
+- **API gửi job theo tên task** (`process_item`, tham số là id món đồ), không import code của worker. Job nằm ở queue `images`; worker chưa đọc queue này, nên job sẽ chờ ở đó cho tới khi có phần tách nền. Món đồ có thể đã bị xoá trước khi job chạy, worker phải bỏ qua trường hợp đó.
+- **Ảnh được chuẩn hoá ngay lúc nhận:** xoay đúng chiều, thu về tối đa 2048px, lưu JPEG và bỏ EXIF. Ảnh chụp ở nhà có toạ độ GPS, nên không bao giờ lưu file gốc.
+- **Không gửi được job thì xoá luôn món đồ vừa tạo** và trả `503`, thay vì để nó chờ mãi.
 - **`/healthz` không kiểm tra phụ thuộc, `/readyz` thì có.** Postgres chập chờn thì API ngừng nhận request chứ không bị restart.
 - **Storage local là SeaweedFS**, không xác thực. Code dùng S3 API chuẩn, lên server chỉ đổi endpoint và khoá.

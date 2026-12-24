@@ -2,7 +2,7 @@
 
 Pet project để **học DevOps và AI**: chụp ảnh quần áo → tách nền → AI phân loại → mỗi ngày gợi ý 3–4 bộ đồ theo thời tiết và mong muốn.
 
-Hiện mới có khung và bảng trong database, chưa có chức năng.
+Hiện API đã nhận ảnh và quản lý được tủ đồ. Chưa có tách nền, phân loại và giao diện.
 
 ## Chạy local
 
@@ -18,6 +18,23 @@ make up
 Các lệnh khác: `make help`. `make check` cần thêm [uv](https://docs.astral.sh/uv/) và Node 22.
 
 Mặc định `AI_PROVIDER=mock`, không tốn tiền. Muốn gọi OpenAI thật thì sửa trong `.env`.
+
+## API
+
+Gọi qua <http://localhost:8090/api>, thử nhanh bằng [Swagger](http://localhost:8090/api/docs). **Chưa có đăng nhập:** ai chung Wi-Fi cũng gọi được, nên chưa mở ra Internet trước Phase 2.
+
+| Method | Path | Mô tả |
+|---|---|---|
+| `POST` | `/items` | Field `image` (JPEG, PNG, WebP, HEIC, tối đa 10MB) → `202`, món đồ ở trạng thái `pending` |
+| `GET` | `/items` | Cả tủ, mới nhất trước. Lọc: `?category=puffer` |
+| `GET` | `/items/{id}` | Một món đồ |
+| `GET` | `/items/{id}/image` | Ảnh gốc |
+| `PATCH` | `/items/{id}` | Sửa thông tin AI đoán sai. Chỉ sửa được khi `ready`, còn lại trả `409` |
+| `DELETE` | `/items/{id}` | Xoá món đồ và ảnh |
+
+```bash
+curl -F "image=@samples/private/ao.heic" http://localhost:8090/api/items
+```
 
 ## Sửa bảng trong database
 
