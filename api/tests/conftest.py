@@ -40,7 +40,7 @@ def ready_item(**overrides: object) -> Item:
     values = {
         "status": ItemStatus.READY,
         "image_key": "original/1.jpg",
-        "cutout_key": "cutout/1.png",
+        "cutout_key": "cutout/1.webp",
         "category": Category.PUFFER,
         "colors": ["đỏ", "đen"],
         "warmth": 5,

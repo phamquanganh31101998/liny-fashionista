@@ -9,6 +9,15 @@ from pydantic_settings import BaseSettings
 
 class Settings(BaseSettings):
     redis_url: str
+    database_url: str
+    s3_endpoint: str
+    s3_bucket: str
+    s3_region: str = "us-east-1"
+    # Storage local không kiểm tra khoá, nhưng boto3 vẫn cần có giá trị để ký request.
+    s3_access_key: str = "local"
+    s3_secret_key: str = "local"
+    model_path: str = "/models/isnet-general-use.onnx"  # đóng sẵn trong image
+    onnx_threads: int = 2
     ai_provider: Literal["mock", "openai"] = "mock"
     openai_api_key: str = ""
 

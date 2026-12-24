@@ -17,6 +17,7 @@ class ItemOut(BaseModel):
     id: uuid.UUID
     status: ItemStatus
     error: str | None
+    has_cutout: bool
     category: Category | None
     colors: list[str]
     pattern: str | None

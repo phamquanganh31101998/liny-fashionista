@@ -15,7 +15,12 @@ RUN --mount=type=cache,target=/root/.cache/uv \
     --mount=type=bind,source=pyproject.toml,target=pyproject.toml \
     uv sync --locked --no-dev --no-install-project
 
-# --- Stage 2: image chạy thật, không có uv và cache, không chạy bằng root ---
+# --- Stage 2: model tách nền (Apache-2.0), kiểm tra checksum. Đóng sẵn để khởi động không cần tải ---
+FROM scratch AS model
+ADD --checksum=sha256:60920e99c45464f2ba57bee2ad08c919a52bbf852739e96947fbb4358c0d964a --chmod=644 \
+    https://github.com/danielgatis/rembg/releases/download/v0.0.0/isnet-general-use.onnx /models/
+
+# --- Stage 3: image chạy thật, không có uv và cache, không chạy bằng root ---
 FROM python:${PYTHON_VERSION}-slim AS runtime
 # Bỏ pip: app không dùng, mà thư viện đóng kèm trong pip hay có lỗ hổng.
 RUN groupadd --system --gid 10001 app \
@@ -25,6 +30,7 @@ ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
 WORKDIR /app
+COPY --from=model /models /models
 COPY --from=builder /app/.venv /app/.venv
 COPY app ./app
 USER app

@@ -14,6 +14,13 @@ app.conf.update(
     # Đổi lại một job có thể chạy 2 lần: task phải chịu được điều đó.
     task_acks_late=True,
     task_reject_on_worker_lost=True,
+    # Queue api gửi job vào.
+    task_default_queue="images",
+    # Quá giờ thì báo lỗi, vẫn không dừng thì kill. Phải ngắn hơn stop_grace_period (60s).
+    task_soft_time_limit=45,
+    task_time_limit=55,
+    # Worker bị kill đột ngột thì sau 10 phút Redis giao lại job (mặc định 1 tiếng).
+    broker_transport_options={"visibility_timeout": 600},
     # Xử lý ảnh lâu và nặng, nên mỗi process chỉ giữ trước 1 job.
     worker_prefetch_multiplier=1,
     broker_connection_retry_on_startup=True,

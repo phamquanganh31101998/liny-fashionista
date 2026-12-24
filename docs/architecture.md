@@ -8,7 +8,7 @@
                                      Redis ──► worker (Celery) : tách nền, gọi AI
 ```
 
-Đây là thiết kế đích. Hiện tại API đã nhận ảnh và gửi job, nhưng worker mới có job `ping`.
+Đây là thiết kế đích. Hiện tại worker đã tách nền, chưa gọi AI: món đồ dừng ở `processing` cho tới khi có phần phân loại.
 
 ## Database
 
@@ -24,8 +24,25 @@ Bảng bộ đồ và lịch sử mặc sẽ thêm ở Phase 3, khi đã rõ cá
 ## Quyết định
 
 - **`api` và `worker` là hai image riêng.** Thư viện tách nền nặng, chỉ worker cần. API giữ nhẹ để build và khởi động nhanh, và hai bên scale độc lập.
-- **API gửi job theo tên task** (`process_item`, tham số là id món đồ), không import code của worker. Job nằm ở queue `images`; worker chưa đọc queue này, nên job sẽ chờ ở đó cho tới khi có phần tách nền. Món đồ có thể đã bị xoá trước khi job chạy, worker phải bỏ qua trường hợp đó.
+- **API gửi job theo tên task** (`process_item`, tham số là id món đồ), không import code của worker. Job nằm ở queue `images`. Món đồ có thể bị xoá trước hoặc trong khi job chạy, worker bỏ qua và dọn ảnh thừa.
 - **Ảnh được chuẩn hoá ngay lúc nhận:** xoay đúng chiều, thu về tối đa 2048px, lưu JPEG và bỏ EXIF. Ảnh chụp ở nhà có toạ độ GPS, nên không bao giờ lưu file gốc.
 - **Không gửi được job thì xoá luôn món đồ vừa tạo** và trả `503`, thay vì để nó chờ mãi.
+- **Tách nền chạy trên CPU của mình**, bằng model IS-Net của rembg, không tốn tiền API. Worker gọi thẳng `onnxruntime` thay vì cài `rembg`: cùng model, nhưng ít RAM và thư viện hơn (số đo ở dưới). Model đóng sẵn trong image, có kiểm tra checksum.
+- **Job chạy lại được nhiều lần** mà không hỏng dữ liệu. Tắt worker bình thường thì làm nốt job đang chạy, job còn lại chờ trong Redis; bị kill đột ngột thì sau 10 phút job được giao lại. Lỗi kết nối thử lại 3 lần (sau 5, 10, 20 giây), lỗi khác thì `failed` ngay. Job quá 45 giây bị dừng; nếu phải kill ở giây 55 thì món đồ kẹt ở `processing`, cần xoá và chụp lại.
 - **`/healthz` không kiểm tra phụ thuộc, `/readyz` thì có.** Postgres chập chờn thì API ngừng nhận request chứ không bị restart.
 - **Storage local là SeaweedFS**, không xác thực. Code dùng S3 API chuẩn, lên server chỉ đổi endpoint và khoá.
+
+## Số đo tách nền
+
+Đo ngày 2026-12-24 trên MacBook (arm64), ảnh **vẽ bằng máy** 1536×2048, container giới hạn 2 CPU. Chưa đo trên ảnh thật và trên server.
+
+| Cách chạy | Mỗi ảnh | RAM cao nhất | RAM lúc nghỉ |
+|---|---|---|---|
+| `rembg` + `isnet-general-use` | 2,2s | 1674MB | không đo |
+| `rembg` + `silueta` | 0,4s | 1119MB | không đo |
+| `onnxruntime` + `isnet-general-use`, giữ RAM | 2,1s | 1224MB | 1224MB |
+| **`onnxruntime` + `isnet-general-use`, trả RAM (đang dùng)** | 2,1s | 870MB | 344MB |
+
+Cả container worker trong stack thật: mỗi job khoảng 2,5 giây, RAM cao nhất 955MB, khoảng 400–500MB sau khi xong. Image 559MB, trong đó model 170MB.
+
+`silueta` nhanh gấp 5 lần, để dành nếu server yếu. Chọn model nào thì phải xem trên ảnh thật: `make try-photos`.
