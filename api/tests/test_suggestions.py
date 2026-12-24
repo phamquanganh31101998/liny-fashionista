@@ -103,7 +103,7 @@ def test_latest_is_the_newest_of_today(client, db) -> None:
         db.add(Suggestion(day=DAY, wish=wish, status="ready", outfits=[outfit]))
         db.commit()
     body = client.get("/suggestions/latest").json()
-    assert (body["wish"], body["outfits"]) == ("mới", [outfit])
+    assert (body["wish"], body["outfits"]) == ("mới", [outfit | {"worn": False, "liked": None}])
 
 
 def test_a_lost_job_becomes_a_failure(client, db) -> None:

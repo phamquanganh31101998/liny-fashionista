@@ -53,11 +53,12 @@ h2 { font-size: 1.25rem; margin-bottom: 0.25rem; }
   display: flex; gap: 0.5rem; overflow-x: auto; scrollbar-width: none;
   margin: 0 -1rem 1rem; padding: 4px 1rem;
 }
-.filters button {
+.choices { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.75rem; }
+.filters button, .choices button {
   flex: none; min-height: 2.75rem; padding: 0 1rem;
   border-radius: 999px; background: var(--tile);
 }
-.filters button[aria-pressed="true"] { background: var(--ink); color: #ffffff; }
+.filters button[aria-pressed="true"], .choices button[aria-pressed="true"] { background: var(--ink); color: #ffffff; }
 
 .grid {
   display: grid; grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr)); gap: 1rem 0.75rem;

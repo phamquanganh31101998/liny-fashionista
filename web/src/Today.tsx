@@ -1,5 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { imageUrl, type Item, type Outfit, readToday, type Today as TodayInfo } from "./api.ts";
+import { imageUrl, type Item, type Outfit, readToday, setLiked, setWorn, type Today as TodayInfo } from "./api.ts";
 import { CATEGORIES } from "./labels.ts";
 import { useItems } from "./useItems.ts";
 import { useSuggestion } from "./useSuggestion.ts";
@@ -37,7 +37,25 @@ function Weather({ weather }: { weather: TodayInfo["weather"] }) {
   );
 }
 
-function OutfitCard({ outfit, items }: { outfit: Outfit; items: Item[] }) {
+type CardProps = { outfit: Outfit; items: Item[]; onChanged: () => Promise<void> };
+
+function OutfitCard({ outfit, items, onChanged }: CardProps) {
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const { worn, liked } = outfit;
+
+  async function save(action: Promise<void>) {
+    setSaving(true);
+    setError(null);
+    try {
+      await action;
+      await onChanged();
+    } catch (cause) {
+      setError((cause as Error).message);
+    }
+    setSaving(false);
+  }
+
   return (
     <li>
       <div className="pieces" data-count={items.length}>
@@ -50,6 +68,12 @@ function OutfitCard({ outfit, items }: { outfit: Outfit; items: Item[] }) {
       </div>
       <h2>{outfit.title}</h2>
       <p>{outfit.reason}</p>
+      <div className="choices">
+        <button type="button" aria-pressed={worn} disabled={saving} onClick={() => void save(setWorn(outfit, !worn))}>Đã mặc</button>
+        <button type="button" aria-pressed={liked === true} disabled={saving} onClick={() => void save(setLiked(outfit, liked === true ? null : true))}>Thích</button>
+        <button type="button" aria-pressed={liked === false} disabled={saving} onClick={() => void save(setLiked(outfit, liked === false ? null : false))}>Không thích</button>
+      </div>
+      {error && <p className="error" role="alert">{error}</p>}
     </li>
   );
 }
@@ -130,7 +154,7 @@ export function Today({ onOpenWardrobe }: { onOpenWardrobe: () => void }) {
 
       <ul className="outfits">
         {outfits.map(({ outfit, found }) => (
-          <OutfitCard key={outfit.item_ids.join()} outfit={outfit} items={found} />
+          <OutfitCard key={outfit.item_ids.join()} outfit={outfit} items={found} onChanged={reload} />
         ))}
       </ul>
     </main>

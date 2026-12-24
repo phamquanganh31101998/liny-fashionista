@@ -7,8 +7,10 @@ import pytest
 
 from app import ai
 from app import suggest as module
+from app.db import History
 from app.suggest import NoOutfits, Outfits, describe, is_wearable, mock_suggest, suggest, usable
 
+NOTHING = History([], [], [], [])
 REQUEST = {"day": date(2026, 12, 24), "wish": "", "holiday": None, "weather": None}
 
 
@@ -68,30 +70,55 @@ def test_only_real_complete_and_different_outfits_are_kept() -> None:
 
 def test_asks_again_when_nothing_is_usable(answers) -> None:
     answers += [answer([9]), answer([1])]
-    assert suggest(REQUEST, wardrobe("dress"), [])[0]["item_ids"] == ["1"]
+    assert suggest(REQUEST, wardrobe("dress"), NOTHING)[0]["item_ids"] == ["1"]
 
 
 def test_gives_up_after_two_bad_answers(answers) -> None:
     answers += [answer([9])] * 3
     with pytest.raises(NoOutfits):
-        suggest(REQUEST, wardrobe("dress"), [])
+        suggest(REQUEST, wardrobe("dress"), NOTHING)
     assert len(answers) == 1
 
 
 def test_does_not_ask_when_the_wardrobe_cannot_dress_anyone(answers) -> None:
     with pytest.raises(NoOutfits, match="chưa đủ đồ"):
-        suggest(REQUEST, wardrobe("t_shirt", "shoes"), [])
+        suggest(REQUEST, wardrobe("t_shirt", "shoes"), NOTHING)
 
 
 def test_describe_uses_numbers_and_skips_deleted_items() -> None:
     items = wardrobe("t_shirt", "jeans")
-    data = json.loads(describe(REQUEST | {"holiday": "Tết"}, items, [["1", "2"], ["deleted"]]))
+    history = History(
+        suggested=[["1", "2"], ["1", "deleted"]],
+        worn=[(1, ["2", "deleted"])],
+        liked=[["1", "2"]],
+        disliked=[["deleted"]],
+    )
+    data = json.loads(describe(REQUEST | {"holiday": "Tết"}, items, history))
     assert data["ngay"] == "Thứ Năm, 24/12/2026"
     assert data["dip"] == "Tết"
-    assert data["da_goi_y"] == [[1, 2], []]
+    assert data["da_goi_y"] == [[1, 2]]
+    assert data["vua_mac"] == [{"ngay_truoc": 1, "do": [2]}]
+    assert (data["thich"], data["khong_thich"]) == ([[1, 2]], [])
     assert [item["so"] for item in data["tu_do"]] == [1, 2]
 
 
 def test_mock_outfits_are_usable() -> None:
     items = wardrobe("t_shirt", "sweater", "jeans", "skirt", "dress", "shoes")
     assert len(usable(mock_suggest(items), items)) == 4
+
+
+@pytest.mark.parametrize(
+    "history",
+    [NOTHING._replace(worn=[(1, ["1", "2", "4"])]), NOTHING._replace(disliked=[["1", "2"]])],
+)
+def test_worn_and_disliked_outfits_are_dropped(answers, history) -> None:
+    items = wardrobe("t_shirt", "jeans", "dress", "shoes", "shoes")
+    # Chỉ đổi giày thì vẫn là bộ vừa mặc.
+    answers.append(answer([1, 2, 5], [3, 5]))
+    assert [o["item_ids"] for o in suggest(REQUEST, items, history)] == [["3", "5"]]
+
+
+def test_worn_outfit_is_better_than_nothing(answers) -> None:
+    answers.append(answer([1]))
+    history = NOTHING._replace(worn=[(1, ["1"])])
+    assert suggest(REQUEST, wardrobe("dress"), history)[0]["item_ids"] == ["1"]

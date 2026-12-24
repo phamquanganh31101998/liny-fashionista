@@ -16,10 +16,9 @@
 - **`users`**, **`login_sessions`**: người đăng nhập được và các thiết bị đang đăng nhập. Mọi tài khoản dùng chung một tủ đồ.
 - **`ai_calls`**: mỗi lần gọi AI một dòng, để theo dõi token và chi phí. Xoá món đồ thì chi phí vẫn còn.
 - **`suggestions`**: mỗi lần hỏi "hôm nay mặc gì" một dòng, kèm mong muốn, thời tiết, dịp lễ lúc hỏi và các bộ đồ AI chọn (`jsonb`).
+- **`wear_logs`**, **`outfit_ratings`**: bộ đã mặc theo ngày, và bộ thích hoặc không thích. Một bộ được nhận ra bằng danh sách id món đồ đã sắp xếp, không gắn với lần gợi ý nào, nên gợi ý lại đúng bộ đó thì đánh giá vẫn hiện.
 
 Loại và trạng thái lưu bằng `text` kèm `CHECK`, không dùng `ENUM` của Postgres, vì bớt một giá trị trong `ENUM` rất phiền.
-
-Lịch sử mặc sẽ thêm khi làm nút "đã mặc".
 
 ## Quyết định
 
@@ -42,6 +41,7 @@ Lịch sử mặc sẽ thêm khi làm nút "đã mặc".
 - **Ảnh gửi OpenAI được thu về tối đa 1024px và đặt lên nền xám.** Nền trong suốt có thể bị hiểu thành đen, làm mất đồ màu đen.
 - **Giới hạn số lần gọi trong 24 giờ** (`AI_DAILY_LIMIT`), đếm từ `ai_calls`, tính cả lần lỗi. Hết lượt, hết tiền hoặc sai key thì món đồ `failed` kèm lý do, ảnh tách nền vẫn giữ để phân loại lại.
 - **AI chọn đồ theo số thứ tự, code kiểm tra lại.** Bộ có món không tồn tại, thiếu món (cần áo với quần hoặc chân váy, hoặc váy liền) hay trùng thì bị bỏ. Không còn bộ nào thì hỏi lại đúng một lần. Luật nằm ở cả api và worker, có test báo khi lệch nhau.
+- **Tránh bộ đã mặc trong 7 ngày và bộ không thích.** AI được dặn, rồi code lọc lại theo món chính (áo, quần, váy): chỉ đổi giày thì vẫn là bộ cũ. Lọc xong không còn bộ nào thì vẫn đưa ra, vì tủ ít đồ mà không gợi ý gì thì tệ hơn.
 - **API lấy thời tiết, worker gọi AI.** Thời tiết từ Open-Meteo (miễn phí cho dự án phi thương mại, phải ghi nguồn), cache 30 phút trong Redis. Không lấy được thì vẫn gợi ý và app báo là thiếu. Ngày lễ âm và dương lịch lấy từ thư viện `holidays`.
 - **Gợi ý có queue riêng** (`suggestions`). Worker lấy luân phiên hai queue, nên vừa thêm 20 ảnh thì gợi ý chỉ phải chờ ảnh đang làm dở.
 - **`/healthz` không kiểm tra phụ thuộc, `/readyz` thì có.** Postgres chập chờn thì API ngừng nhận request chứ không bị restart.

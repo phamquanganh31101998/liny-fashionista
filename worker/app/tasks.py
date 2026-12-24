@@ -47,7 +47,7 @@ def suggest_outfits(self: Task, suggestion_id: str) -> None:
         if request is None:
             log.info("Gợi ý %s đã bị xoá hoặc đã xong, bỏ qua", suggestion_id)
             return
-        outfits = suggest(request, db.ready_items(), db.recent_outfits(request["day"]))
+        outfits = suggest(request, db.ready_items(), db.load_history(request["day"]))
         db.finish_suggestion(suggestion_id, outfits)
         log.info("Gợi ý %s: xong, %d bộ", suggestion_id, len(outfits))
     except (ai.AiUnavailable, NoOutfits) as exc:
