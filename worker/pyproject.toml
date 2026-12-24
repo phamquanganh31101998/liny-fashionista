@@ -1,0 +1,30 @@
+[project]
+name = "liny-fashionista-worker"
+version = "0.1.0"
+description = "Worker xử lý ảnh của Liny Fashionista"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "celery[redis]>=5.4",
+    "pydantic-settings>=2.6",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.3",
+    "ruff>=0.8",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-q"

@@ -1,0 +1,20 @@
+"""Chạy worker:  celery -A app.celery_app worker --loglevel=info"""
+
+from celery import Celery
+
+from app.config import get_settings
+
+app = Celery("fashionista", broker=get_settings().redis_url, include=["app.tasks"])
+
+app.conf.update(
+    timezone="UTC",
+    # Không lưu kết quả task: trạng thái thật sẽ nằm trong Postgres.
+    task_ignore_result=True,
+    # Chỉ xác nhận (ack) sau khi làm xong, nên worker chết giữa chừng thì job được giao lại.
+    # Đổi lại một job có thể chạy 2 lần: task phải chịu được điều đó.
+    task_acks_late=True,
+    task_reject_on_worker_lost=True,
+    # Xử lý ảnh lâu và nặng, nên mỗi process chỉ giữ trước 1 job.
+    worker_prefetch_multiplier=1,
+    broker_connection_retry_on_startup=True,
+)

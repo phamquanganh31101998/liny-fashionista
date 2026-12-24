@@ -1,0 +1,109 @@
+# Toàn bộ stack chạy local: `make up` (hoặc `docker compose up -d --build`).
+name: liny-fashionista
+
+x-common-env: &common-env
+  REDIS_URL: redis://redis:6379/0
+  DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-app}:${POSTGRES_PASSWORD:-app}@postgres:5432/${POSTGRES_DB:-fashionista}
+  S3_ENDPOINT: http://storage:8333
+  S3_BUCKET: ${S3_BUCKET:-wardrobe}
+
+services:
+  # --- Hạ tầng: không mở cổng ra ngoài, chỉ các container trong stack gọi được ---
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-app}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-app}
+      POSTGRES_DB: ${POSTGRES_DB:-fashionista}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  # Object storage tương thích S3. Chưa bật xác thực: CHỈ dùng cho local.
+  storage:
+    image: chrislusf/seaweedfs:4.58
+    command: ["server", "-dir=/data", "-s3", "-s3.port=8333", "-ip.bind=0.0.0.0", "-volume.max=5"]
+    volumes:
+      - storagedata:/data
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8333/status || exit 1"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 10s
+
+  # --- App ---
+  api:
+    build: ./api
+    image: liny-fashionista-api:local
+    environment:
+      <<: *common-env
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000" # chỉ máy này gọi thẳng được, điện thoại đi qua web
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      storage:
+        condition: service_healthy
+    healthcheck:
+      # Image slim không có curl nên dùng Python.
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=4)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  worker:
+    build: ./worker
+    image: liny-fashionista-worker:local
+    command: ["celery", "-A", "app.celery_app", "worker", "--loglevel=info", "--concurrency=${WORKER_CONCURRENCY:-1}"]
+    environment:
+      <<: *common-env
+      AI_PROVIDER: ${AI_PROVIDER:-mock}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    # Cho worker thời gian làm nốt job trước khi bị kill (mặc định chỉ 10s).
+    stop_grace_period: 60s
+    depends_on:
+      redis:
+        condition: service_healthy
+      api:
+        condition: service_healthy # api tạo bucket lúc khởi động
+    healthcheck:
+      test: ["CMD-SHELL", "celery -A app.celery_app inspect ping -d celery@$$HOSTNAME --timeout 5"]
+      interval: 30s
+      timeout: 15s
+      retries: 3
+      start_period: 20s
+      start_interval: 3s
+
+  # nginx phục vụ giao diện và chuyển /api sang service api.
+  web:
+    build: ./web
+    image: liny-fashionista-web:local
+    ports:
+      - "${WEB_PORT:-8090}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  redisdata:
+  storagedata:

@@ -1,0 +1,67 @@
+import logging
+from collections.abc import AsyncIterator, Callable
+from contextlib import asynccontextmanager
+
+from fastapi import FastAPI, Response, status
+from fastapi.concurrency import run_in_threadpool
+from sqlalchemy import text
+
+from app.clients import ensure_bucket, get_engine, get_redis, get_s3
+from app.config import get_settings
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+log = logging.getLogger(__name__)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    await run_in_threadpool(ensure_bucket)
+    yield
+
+
+app = FastAPI(title="Liny Fashionista API", version="0.1.0", lifespan=lifespan)
+
+
+def check_database() -> None:
+    with get_engine().connect() as conn:
+        conn.execute(text("SELECT 1"))
+
+
+def check_redis() -> None:
+    get_redis().ping()
+
+
+def check_storage() -> None:
+    get_s3().head_bucket(Bucket=get_settings().s3_bucket)
+
+
+CHECKS: dict[str, Callable[[], None]] = {
+    "database": check_database,
+    "redis": check_redis,
+    "storage": check_storage,
+}
+
+
+@app.get("/healthz", tags=["health"])
+def healthz() -> dict:
+    """Liveness: process còn sống. Không kiểm tra phụ thuộc, để DB chập chờn không làm API bị
+    restart liên tục."""
+    return {"status": "ok"}
+
+
+@app.get("/readyz", tags=["health"])
+def readyz(response: Response) -> dict:
+    """Readiness: đã nhận request được chưa (Postgres, Redis và storage đều trả lời)."""
+    results: dict[str, str] = {}
+    for name, check in CHECKS.items():
+        try:
+            check()
+            results[name] = "ok"
+        except Exception:
+            log.warning("readyz: %s không sẵn sàng", name, exc_info=True)
+            results[name] = "error"
+
+    ready = all(result == "ok" for result in results.values())
+    if not ready:
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
+    return {"status": "ok" if ready else "unavailable", "checks": results}

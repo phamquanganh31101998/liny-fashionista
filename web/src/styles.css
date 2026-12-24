@@ -1,0 +1,19 @@
+:root {
+  color-scheme: light;
+  font: 400 1.0625rem/1.55 "Be Vietnam Pro", sans-serif;
+  color: #262626;
+  background: #ffffff;
+  -webkit-text-size-adjust: 100%;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+h1, p { margin: 0; }
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: calc(env(safe-area-inset-top) + 1.25rem) 1.25rem 2rem;
+}
+
+h1 { font-size: 1.75rem; line-height: 1.2; margin-bottom: 0.75rem; }

@@ -1,0 +1,21 @@
+"""Cấu hình đọc từ biến môi trường. Thiếu biến bắt buộc thì dừng ngay khi khởi động."""
+
+from functools import lru_cache
+
+from pydantic_settings import BaseSettings
+
+
+class Settings(BaseSettings):
+    database_url: str
+    redis_url: str
+    s3_endpoint: str
+    s3_bucket: str
+    s3_region: str = "us-east-1"
+    # Storage local không kiểm tra khoá, nhưng boto3 vẫn cần có giá trị để ký request.
+    s3_access_key: str = "local"
+    s3_secret_key: str = "local"
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()
