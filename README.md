@@ -2,7 +2,7 @@
 
 Pet project để **học DevOps và AI**: chụp ảnh quần áo → tách nền → AI phân loại → mỗi ngày gợi ý 3–4 bộ đồ theo thời tiết và mong muốn.
 
-Hiện mới có khung: các service chạy và nối được với nhau, chưa có chức năng.
+Hiện mới có khung và bảng trong database, chưa có chức năng.
 
 ## Chạy local
 
@@ -19,11 +19,21 @@ Các lệnh khác: `make help`. `make check` cần thêm [uv](https://docs.astra
 
 Mặc định `AI_PROVIDER=mock`, không tốn tiền. Muốn gọi OpenAI thật thì sửa trong `.env`.
 
+## Sửa bảng trong database
+
+```bash
+# 1. Sửa api/app/models.py
+make migration m="add outfits"   # 2. Tạo migration, rồi đọc lại file vừa sinh ra
+make check                       # 3. Test chạy migration trên Postgres riêng, không đụng dữ liệu đang có
+```
+
+Alembic không tự nhận ra thay đổi ở `CHECK` (vd thêm loại quần áo), phần đó phải tự viết vào migration.
+
 ## CI
 
 Mỗi PR chạy [ci.yml](.github/workflows/ci.yml), chỉ phần có thay đổi:
 
-- **Lint + test** từng service.
+- **Lint + test** từng service. API test với Postgres thật.
 - **Smoke test + quét bảo mật:** build image, chạy cả stack với AI mock (không cần API key), rồi quét bằng Trivy. Lỗ hổng HIGH/CRITICAL đã có bản vá sẽ làm CI đỏ.
 - **CI passed:** check tổng hợp, dùng cho branch protection.
 
