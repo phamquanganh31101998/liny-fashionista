@@ -2,7 +2,7 @@
 
 Pet project để **học DevOps và AI**: chụp ảnh quần áo → tách nền → AI phân loại → mỗi ngày gợi ý 3–4 bộ đồ theo thời tiết và mong muốn.
 
-Hiện API đã nhận ảnh và quản lý được tủ đồ. Chưa có tách nền, phân loại và giao diện.
+Hiện đã nhận ảnh, tách nền và quản lý được tủ đồ. Chưa có phân loại và giao diện, nên món đồ dừng ở trạng thái `processing` sau khi tách nền.
 
 ## Chạy local
 
@@ -29,12 +29,15 @@ Gọi qua <http://localhost:8090/api>, thử nhanh bằng [Swagger](http://local
 | `GET` | `/items` | Cả tủ, mới nhất trước. Lọc: `?category=puffer` |
 | `GET` | `/items/{id}` | Một món đồ |
 | `GET` | `/items/{id}/image` | Ảnh gốc |
+| `GET` | `/items/{id}/cutout` | Ảnh đã tách nền (WebP nền trong suốt), có khi `has_cutout` là `true` |
 | `PATCH` | `/items/{id}` | Sửa thông tin AI đoán sai. Chỉ sửa được khi `ready`, còn lại trả `409` |
 | `DELETE` | `/items/{id}` | Xoá món đồ và ảnh |
 
 ```bash
 curl -F "image=@samples/private/ao.heic" http://localhost:8090/api/items
 ```
+
+Xem chất lượng tách nền trên ảnh thật: chép ảnh vào `samples/private/` rồi chạy `make try-photos`, kết quả nằm ở `samples/private/out/`.
 
 ## Sửa bảng trong database
 

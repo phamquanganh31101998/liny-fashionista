@@ -4,7 +4,12 @@ version = "0.1.0"
 description = "Worker xử lý ảnh của Liny Fashionista"
 requires-python = ">=3.13,<3.14"
 dependencies = [
+    "boto3>=1.40",
     "celery[redis]>=5.4",
+    "numpy>=2.3",
+    "onnxruntime>=1.23",
+    "pillow>=12",
+    "psycopg[binary]>=3.2",
     "pydantic-settings>=2.6",
 ]
 

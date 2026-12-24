@@ -1,0 +1,112 @@
+import psycopg
+import pytest
+from celery.exceptions import Retry, SoftTimeLimitExceeded
+
+from app import db, storage, tasks
+from app.cutout import NothingFound
+from app.db import ItemFiles
+
+
+class World:
+    """Database và bucket giả, chỉ có một món đồ."""
+
+    def __init__(self) -> None:
+        self.item: ItemFiles | None = ItemFiles("original/1.jpg", None)
+        self.files = {"original/1.jpg": b"photo"}
+        self.error: str | None = None
+
+    def save_cutout(self, _: str, key: str) -> bool:
+        if self.item is None:
+            return False
+        self.item = self.item._replace(cutout_key=key)
+        return True
+
+    def fail(self, _: str, message: str) -> None:
+        self.error = message
+
+
+@pytest.fixture
+def world(monkeypatch: pytest.MonkeyPatch) -> World:
+    world = World()
+    monkeypatch.setattr(db, "start", lambda _: world.item)
+    monkeypatch.setattr(db, "save_cutout", world.save_cutout)
+    monkeypatch.setattr(db, "fail", world.fail)
+    monkeypatch.setattr(storage, "get", world.files.__getitem__)
+    monkeypatch.setattr(storage, "put", lambda key, data, _: world.files.update({key: data}))
+    monkeypatch.setattr(storage, "delete", world.files.pop)
+    monkeypatch.setattr(tasks, "remove_background", lambda data: data + b" cut")
+    return world
+
+
+def raising(exc: Exception):
+    def raise_it(*_: object) -> None:
+        raise exc
+
+    return raise_it
+
+
+def run(retries: int = 0) -> None:
+    tasks.process_item.push_request(retries=retries, called_directly=False)
+    try:
+        tasks.process_item.run("1")
+    finally:
+        tasks.process_item.pop_request()
+
+
+@pytest.fixture(autouse=True)
+def no_broker(monkeypatch: pytest.MonkeyPatch) -> None:
+    """retry() gửi lại job vào Redis; ở đây chỉ cần biết nó có được gọi."""
+    monkeypatch.setattr(tasks.process_item, "retry", lambda **_: Retry())
+
+
+def test_saves_the_cutout(world) -> None:
+    run()
+    assert world.item.cutout_key == "cutout/1.webp"
+    assert world.files["cutout/1.webp"] == b"photo cut"
+    assert world.error is None
+
+
+def test_deleted_item_is_skipped(world) -> None:
+    world.item = None
+    run()
+    assert list(world.files) == ["original/1.jpg"]
+
+
+def test_second_run_does_not_cut_again(world, monkeypatch) -> None:
+    run()
+    monkeypatch.setattr(tasks, "remove_background", raising(AssertionError()))
+    run()
+
+
+def test_item_deleted_midway_leaves_no_file(world, monkeypatch) -> None:
+    def delete_then_cut(data: bytes) -> bytes:
+        world.item = None
+        return data
+
+    monkeypatch.setattr(tasks, "remove_background", delete_then_cut)
+    run()
+    assert list(world.files) == ["original/1.jpg"]
+
+
+def test_nothing_found_fails_without_retry(world, monkeypatch) -> None:
+    monkeypatch.setattr(tasks, "remove_background", raising(NothingFound()))
+    run()
+    assert "Không thấy món đồ" in world.error
+
+
+def test_connection_errors_are_retried_then_fail(world, monkeypatch) -> None:
+    monkeypatch.setattr(storage, "get", raising(psycopg.OperationalError()))
+    with pytest.raises(Retry):
+        run()
+    assert world.error is None
+    with pytest.raises(psycopg.OperationalError):
+        run(retries=3)
+    assert world.error
+
+
+@pytest.mark.parametrize("exc", [SoftTimeLimitExceeded(), ValueError()])
+def test_other_errors_fail_at_once(world, monkeypatch, exc) -> None:
+    monkeypatch.setattr(tasks, "remove_background", raising(exc))
+    with pytest.raises(type(exc)):
+        run()
+    assert world.error

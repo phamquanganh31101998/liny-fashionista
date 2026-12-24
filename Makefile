@@ -2,7 +2,7 @@
 COMPOSE := docker compose
 TEST_DB := postgresql+psycopg://test:test@localhost:5433/fashionista_test
 
-.PHONY: help env up down logs ps phone smoke check check-api check-worker check-web test-db migration psql clean
+.PHONY: help env up down logs ps phone smoke try-photos check check-api check-worker check-web test-db migration psql clean
 
 help: ## Liệt kê các lệnh
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -27,6 +27,9 @@ phone: ## In địa chỉ mở app trên điện thoại (chung Wi-Fi)
 
 smoke: ## Kiểm tra stack đang chạy: web, api, worker
 	./scripts/smoke.sh
+
+try-photos: ## Tách nền các ảnh trong samples/private/ để xem chất lượng
+	./scripts/try-photos.sh
 
 check: ## Lint + test cả ba service, chạy song song (trước khi push)
 	@$(MAKE) -j3 check-api check-worker check-web

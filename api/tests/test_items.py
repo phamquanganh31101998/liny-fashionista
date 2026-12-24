@@ -156,9 +156,23 @@ def test_read_item_and_image(client) -> None:
     assert image.content.startswith(b"\xff\xd8")
 
 
+def test_cutout_appears_when_the_worker_is_done(client, db, files) -> None:
+    item_id = upload(client, photo()).json()["id"]
+    assert client.get(f"/items/{item_id}").json()["has_cutout"] is False
+    assert client.get(f"/items/{item_id}/cutout").status_code == 404
+
+    item = db.get(Item, uuid.UUID(item_id))
+    item.cutout_key = "cutout/x.webp"
+    files["cutout/x.webp"] = b"webp"
+    db.commit()
+
+    assert client.get(f"/items/{item_id}").json()["has_cutout"] is True
+    assert client.get(f"/items/{item_id}/cutout").content == b"webp"
+
+
 @pytest.mark.parametrize(
     ("method", "path"),
-    [("GET", ""), ("GET", "/image"), ("PATCH", ""), ("DELETE", "")],
+    [("GET", ""), ("GET", "/image"), ("GET", "/cutout"), ("PATCH", ""), ("DELETE", "")],
 )
 def test_unknown_item_is_404(client, method, path) -> None:
     body = {"warmth": 3} if method == "PATCH" else None

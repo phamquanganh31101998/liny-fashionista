@@ -2,11 +2,6 @@ import pytest
 from pydantic import ValidationError
 
 from app.config import Settings
-from app.tasks import ping
-
-
-def test_ping() -> None:
-    assert ping() == "pong"
 
 
 def test_openai_requires_api_key() -> None:

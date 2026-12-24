@@ -100,6 +100,10 @@ class Item(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 
+    @property
+    def has_cutout(self) -> bool:
+        return self.cutout_key is not None
+
 
 class AiCall(Base):
     """Mỗi lần gọi AI một dòng, kể cả lần lỗi, để biết tiền đi đâu."""
