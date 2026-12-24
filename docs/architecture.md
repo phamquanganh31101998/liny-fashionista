@@ -23,6 +23,9 @@ Bảng bộ đồ và lịch sử mặc sẽ thêm ở Phase 3, khi đã rõ cá
 
 ## Quyết định
 
+- **App là PWA, không phải app native.** Không tốn 99 USD/năm cho Apple và deploy server là có bản mới. Đổi lại, phải tự thêm vào màn hình chính và không làm được widget.
+- **Chưa có service worker.** iPhone không cần nó để cài app, mà trình duyệt chỉ cho chạy qua HTTPS. Khi cần thông báo buổi sáng (sau Phase 2) mới thêm.
+- **App hỏi lại danh sách mỗi 2 giây** khi còn món đang xử lý, xong thì dừng. Với hai người dùng thì chưa cần WebSocket.
 - **`api` và `worker` là hai image riêng.** Thư viện tách nền nặng, chỉ worker cần. API giữ nhẹ để build và khởi động nhanh, và hai bên scale độc lập.
 - **API gửi job theo tên task** (`process_item`, tham số là id món đồ), không import code của worker. Job nằm ở queue `images`. Món đồ có thể bị xoá trước hoặc trong khi job chạy, worker bỏ qua và dọn ảnh thừa.
 - **Ảnh được chuẩn hoá ngay lúc nhận:** xoay đúng chiều, thu về tối đa 2048px, lưu JPEG và bỏ EXIF. Ảnh chụp ở nhà có toạ độ GPS, nên không bao giờ lưu file gốc.

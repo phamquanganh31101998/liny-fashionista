@@ -2,7 +2,7 @@
 
 Pet project để **học DevOps và AI**: chụp ảnh quần áo → tách nền → AI phân loại → mỗi ngày gợi ý 3–4 bộ đồ theo thời tiết và mong muốn.
 
-Hiện đã nhận ảnh, tách nền và quản lý được tủ đồ. Phân loại mới có bản giả (mock). Chưa có giao diện.
+Hiện đã chụp đồ, tách nền, xem và sửa được tủ đồ. Phân loại mới có bản giả (mock). Chưa có phần gợi ý.
 
 ## Chạy local
 
@@ -18,6 +18,15 @@ make up
 Các lệnh khác: `make help`. `make check` cần thêm [uv](https://docs.astral.sh/uv/) và Node 22.
 
 Phân loại đang chạy bằng `AI_PROVIDER=mock`: **kết quả là giả, không nhìn vào ảnh**, chỉ để làm tiếp các phần khác mà không tốn tiền. Phần gọi OpenAI thật chưa làm.
+
+## Cài lên iPhone
+
+App là PWA: một trang web cài được ra màn hình chính, không qua App Store và không cần tài khoản Apple Developer.
+
+1. Chạy `make phone` để lấy địa chỉ, mở bằng **Safari** trên iPhone chung Wi-Fi.
+2. Bấm **Chia sẻ → Thêm vào MH chính**.
+
+Trước Phase 2, app chỉ dùng được ở nhà khi máy tính đang bật. Địa chỉ sẽ đổi khi lên server, lúc đó phải thêm lại vào màn hình chính.
 
 ## API
 
@@ -67,7 +76,7 @@ Trước khi push: `make check` (lint + test), `make smoke` (kiểm tra stack đ
 |---|---|
 | `api/` | REST API (Python, FastAPI) |
 | `worker/` | Xử lý ảnh và gọi AI (Python, Celery) |
-| `web/` | Web app (React, Vite), nginx phục vụ file tĩnh và chuyển `/api` sang API |
+| `web/` | App cho iPhone, dạng PWA (React, Vite), nginx phục vụ file tĩnh và chuyển `/api` sang API |
 | `scripts/` | Script dùng chung cho máy dev và CI |
 | `infra/` | Cấu hình chạy trên server, làm ở Phase 2 |
 | `docs/` | [Kiến trúc](docs/architecture.md) |
