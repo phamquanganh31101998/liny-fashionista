@@ -1,9 +1,10 @@
 """Bảng trong Postgres. Sửa file này xong thì tạo migration: make migration m="mô tả"."""
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from decimal import Decimal
 from enum import StrEnum
+from typing import Any
 
 from sqlalchemy import (
     BigInteger,
@@ -18,13 +19,19 @@ from sqlalchemy import (
     func,
     text,
 )
-from sqlalchemy.dialects.postgresql import ARRAY
+from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
 
 class ItemStatus(StrEnum):
     PENDING = "pending"  # đã lưu ảnh, chờ worker
     PROCESSING = "processing"
+    READY = "ready"
+    FAILED = "failed"
+
+
+class SuggestionStatus(StrEnum):
+    PENDING = "pending"
     READY = "ready"
     FAILED = "failed"
 
@@ -129,6 +136,32 @@ class LoginSession(Base):
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 
+class Suggestion(Base):
+    """Một lần hỏi "hôm nay mặc gì", kèm hoàn cảnh lúc hỏi và các bộ đồ AI chọn."""
+
+    __tablename__ = "suggestions"
+    __table_args__ = (
+        CheckConstraint(one_of("status", SuggestionStatus), name="status"),
+        CheckConstraint(
+            "status <> 'ready' OR jsonb_array_length(outfits) > 0", name="ready_has_outfits"
+        ),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    status: Mapped[str] = mapped_column(Text, server_default=SuggestionStatus.PENDING.value)
+    error: Mapped[str | None] = mapped_column(Text)
+    day: Mapped[date]  # theo giờ Việt Nam
+    wish: Mapped[str] = mapped_column(Text)  # có thể rỗng
+    holiday: Mapped[str | None] = mapped_column(Text)
+    # none_as_null: thiếu thời tiết thì lưu NULL, không phải chữ 'null' của JSON.
+    weather: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+    # [{"title", "reason", "item_ids"}]. Món đồ có thể đã bị xoá sau đó.
+    outfits: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'"))
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class AiCall(Base):
     """Mỗi lần gọi AI một dòng, kể cả lần lỗi, để biết tiền đi đâu."""
 
@@ -137,7 +170,7 @@ class AiCall(Base):
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     # Xoá món đồ thì vẫn giữ lại chi phí.
     item_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("items.id", ondelete="SET NULL"))
-    purpose: Mapped[str] = mapped_column(Text)  # vd: classify
+    purpose: Mapped[str] = mapped_column(Text)  # classify, suggest
     model: Mapped[str] = mapped_column(Text)
     input_tokens: Mapped[int] = mapped_column(server_default="0")
     output_tokens: Mapped[int] = mapped_column(server_default="0")

@@ -16,6 +16,10 @@ class Settings(BaseSettings):
     s3_secret_key: str = "local"
     # Cookie đăng nhập chỉ gửi qua HTTPS. Chỉ tắt khi chạy local bằng HTTP.
     cookie_secure: bool = True
+    # Nơi xem thời tiết. Đổi chỗ ở thì đổi cả ba.
+    weather_place: str = "Hà Nội"
+    weather_latitude: float = 21.03
+    weather_longitude: float = 105.85
 
 
 @lru_cache

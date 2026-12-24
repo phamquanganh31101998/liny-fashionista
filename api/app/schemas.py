@@ -1,10 +1,10 @@
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Self
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
-from app.models import Category, ItemStatus
+from app.models import Category, ItemStatus, SuggestionStatus
 
 Color = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
 Pattern = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
@@ -45,3 +45,45 @@ class ItemPatch(BaseModel):
             if getattr(self, name) is None:
                 raise ValueError(f"{name} không được để trống")
         return self
+
+
+class Weather(BaseModel):
+    """Nhiệt độ là °C. `condition`, `low`, `high`, `rain_chance` tính cho cả ngày."""
+
+    place: str
+    condition: str
+    temperature: int
+    feels_like: int
+    low: int
+    high: int
+    rain_chance: int | None
+
+
+class Today(BaseModel):
+    day: date
+    holiday: str | None
+    weather: Weather | None
+
+
+class SuggestionIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    wish: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] = ""
+
+
+class Outfit(BaseModel):
+    title: str
+    reason: str
+    item_ids: list[uuid.UUID]
+
+
+class SuggestionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    status: SuggestionStatus
+    error: str | None
+    wish: str
+    weather: Weather | None
+    outfits: list[Outfit]
+    created_at: datetime

@@ -15,10 +15,11 @@
 - **`items`**: món đồ. Trạng thái `pending → processing → ready`, hoặc `failed`. Database không cho món đồ thành `ready` khi còn thiếu ảnh tách nền, loại, độ ấm, độ trang trọng hoặc thông tin đi mưa.
 - **`users`**, **`login_sessions`**: người đăng nhập được và các thiết bị đang đăng nhập. Mọi tài khoản dùng chung một tủ đồ.
 - **`ai_calls`**: mỗi lần gọi AI một dòng, để theo dõi token và chi phí. Xoá món đồ thì chi phí vẫn còn.
+- **`suggestions`**: mỗi lần hỏi "hôm nay mặc gì" một dòng, kèm mong muốn, thời tiết, dịp lễ lúc hỏi và các bộ đồ AI chọn (`jsonb`).
 
 Loại và trạng thái lưu bằng `text` kèm `CHECK`, không dùng `ENUM` của Postgres, vì bớt một giá trị trong `ENUM` rất phiền.
 
-Bảng bộ đồ và lịch sử mặc sẽ thêm ở Phase 3, khi đã rõ cách gợi ý.
+Lịch sử mặc sẽ thêm khi làm nút "đã mặc".
 
 ## Quyết định
 
@@ -40,6 +41,9 @@ Bảng bộ đồ và lịch sử mặc sẽ thêm ở Phase 3, khi đã rõ cá
 - **Phân loại bằng `gpt-6-luna`**, model rẻ nhất của OpenAI nhận được ảnh (12/2026). Tên model và giá nằm cạnh nhau trong [worker/app/openai_provider.py](../worker/app/openai_provider.py), đổi thì đổi cả hai.
 - **Ảnh gửi OpenAI được thu về tối đa 1024px và đặt lên nền xám.** Nền trong suốt có thể bị hiểu thành đen, làm mất đồ màu đen.
 - **Giới hạn số lần gọi trong 24 giờ** (`AI_DAILY_LIMIT`), đếm từ `ai_calls`, tính cả lần lỗi. Hết lượt, hết tiền hoặc sai key thì món đồ `failed` kèm lý do, ảnh tách nền vẫn giữ để phân loại lại.
+- **AI chọn đồ theo số thứ tự, code kiểm tra lại.** Bộ có món không tồn tại, thiếu món (cần áo với quần hoặc chân váy, hoặc váy liền) hay trùng thì bị bỏ. Không còn bộ nào thì hỏi lại đúng một lần. Luật nằm ở cả api và worker, có test báo khi lệch nhau.
+- **API lấy thời tiết, worker gọi AI.** Thời tiết từ Open-Meteo (miễn phí cho dự án phi thương mại, phải ghi nguồn), cache 30 phút trong Redis. Không lấy được thì vẫn gợi ý và app báo là thiếu. Ngày lễ âm và dương lịch lấy từ thư viện `holidays`.
+- **Gợi ý có queue riêng** (`suggestions`). Worker lấy luân phiên hai queue, nên vừa thêm 20 ảnh thì gợi ý chỉ phải chờ ảnh đang làm dở.
 - **`/healthz` không kiểm tra phụ thuộc, `/readyz` thì có.** Postgres chập chờn thì API ngừng nhận request chứ không bị restart.
 - **Storage local là SeaweedFS**, không xác thực. Code dùng S3 API chuẩn, lên server chỉ đổi endpoint và khoá.
 

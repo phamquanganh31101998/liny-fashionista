@@ -83,7 +83,7 @@ export function Wardrobe() {
         )}
 
         {categories.length > 1 && (
-          <nav className="filters" aria-label="Lọc theo loại">
+          <div role="group" className="filters" aria-label="Lọc theo loại">
             <button type="button" aria-pressed={!activeFilter} onClick={() => setFilter(null)}>Tất cả</button>
             {categories.map((category) => (
               <button
@@ -95,7 +95,7 @@ export function Wardrobe() {
                 {CATEGORIES[category]}
               </button>
             ))}
-          </nav>
+          </div>
         )}
 
         <ul className="grid">

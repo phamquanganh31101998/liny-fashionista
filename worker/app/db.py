@@ -1,9 +1,12 @@
 """Các câu SQL của worker. Bảng do api định nghĩa (api/app/models.py)."""
 
+from datetime import date
 from decimal import Decimal
 from typing import Any, NamedTuple
 
 import psycopg
+from psycopg.rows import dict_row
+from psycopg.types.json import Jsonb
 
 from app.config import get_settings
 
@@ -53,7 +56,7 @@ def finish(item_id: str, fields: dict[str, Any]) -> bool:
 
 
 def record_ai_call(
-    item_id: str,
+    item_id: str | None,
     purpose: str,
     model: str,
     duration_ms: int,
@@ -63,7 +66,7 @@ def record_ai_call(
     cost_usd: Decimal = Decimal(0),
     error: str | None = None,
 ) -> None:
-    # Món đồ có thể vừa bị xoá: khi đó item_id là NULL, chi phí vẫn được ghi.
+    # item_id là NULL khi gọi để gợi ý, hoặc món đồ vừa bị xoá. Chi phí vẫn được ghi.
     with connect() as conn:
         conn.execute(
             "INSERT INTO ai_calls (item_id, purpose, model, duration_ms, input_tokens,"
@@ -111,4 +114,59 @@ def fail(item_id: str, message: str) -> None:
         conn.execute(
             "UPDATE items SET status = 'failed', error = %s, updated_at = now() WHERE id = %s",
             (message, item_id),
+        )
+
+
+def load_suggestion(suggestion_id: str) -> dict[str, Any] | None:
+    """None: đã bị xoá hoặc đã xong."""
+    with connect() as conn:
+        return (
+            conn.cursor(row_factory=dict_row)
+            .execute(
+                "SELECT day, wish, holiday, weather FROM suggestions"
+                " WHERE id = %s AND status = 'pending'",
+                (suggestion_id,),
+            )
+            .fetchone()
+        )
+
+
+def ready_items() -> list[dict[str, Any]]:
+    with connect() as conn:
+        return (
+            conn.cursor(row_factory=dict_row)
+            .execute(
+                "SELECT id::text, category, colors, pattern, warmth, formality, rain_ok"
+                " FROM items WHERE status = 'ready' ORDER BY created_at, id"
+            )
+            .fetchall()
+        )
+
+
+def recent_outfits(day: date) -> list[list[str]]:
+    """Các bộ đã gợi ý trong ngày, để lần hỏi sau ra bộ khác. Mỗi bộ là danh sách id."""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT outfits FROM suggestions WHERE day = %s AND status = 'ready'"
+            " ORDER BY created_at DESC LIMIT 3",
+            (day,),
+        ).fetchall()
+    return [outfit["item_ids"] for (outfits,) in rows for outfit in outfits]
+
+
+def finish_suggestion(suggestion_id: str, outfits: list[dict[str, Any]]) -> None:
+    with connect() as conn:
+        conn.execute(
+            "UPDATE suggestions SET status = 'ready', outfits = %s"
+            " WHERE id = %s AND status = 'pending'",
+            (Jsonb(outfits), suggestion_id),
+        )
+
+
+def fail_suggestion(suggestion_id: str, message: str) -> None:
+    with connect() as conn:
+        conn.execute(
+            "UPDATE suggestions SET status = 'failed', error = %s"
+            " WHERE id = %s AND status = 'pending'",
+            (message, suggestion_id),
         )
