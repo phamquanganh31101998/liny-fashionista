@@ -1,7 +1,8 @@
-"""Phân loại món đồ từ ảnh đã tách nền. Hiện chỉ có bản mock: kết quả giả, không gọi ra ngoài."""
+"""Phân loại món đồ từ ảnh đã tách nền, bằng OpenAI hoặc mock (kết quả giả, không gọi ra ngoài)."""
 
 import hashlib
 import time
+from collections.abc import Callable
 from decimal import Decimal
 from enum import StrEnum
 from typing import Annotated, NamedTuple
@@ -9,6 +10,7 @@ from typing import Annotated, NamedTuple
 from pydantic import BaseModel, ConfigDict, Field
 
 from app import db
+from app.config import get_settings
 
 
 class Category(StrEnum):
@@ -54,6 +56,22 @@ class AiResult(NamedTuple):
     cost_usd: Decimal = Decimal(0)
 
 
+class AiUnavailable(Exception):
+    """Chưa gọi được AI và thử lại ngay cũng vô ích. Nội dung lỗi hiện cho người dùng xem."""
+
+
+class BadAnswer(Exception):
+    """AI có trả lời nhưng không dùng được. Vẫn mất tiền nên phải mang theo số token."""
+
+    def __init__(self, reason: str, input_tokens: int, output_tokens: int, cost_usd: Decimal):
+        super().__init__(reason)
+        self.usage = {
+            "input_tokens": input_tokens,
+            "output_tokens": output_tokens,
+            "cost_usd": cost_usd,
+        }
+
+
 def sample(category: Category, color: str, pattern: str | None, *rest: int) -> Classification:
     warmth, formality, rain_ok = rest
     return Classification(
@@ -84,17 +102,33 @@ def mock_provider(image: bytes) -> AiResult:
     return AiResult(MOCK_SAMPLES[index], model="mock")
 
 
+def get_provider() -> tuple[Callable[[bytes], AiResult], str]:
+    if get_settings().ai_provider == "mock":
+        return mock_provider, "mock"
+    from app.openai_provider import MODEL, openai_provider  # file đó import ngược lại file này
+
+    return openai_provider, MODEL
+
+
 def classify(item_id: str, image: bytes) -> Classification:
     """Gọi AI và ghi lại lần gọi vào ai_calls, kể cả khi lỗi."""
+    provider, model = get_provider()
+    limit = get_settings().ai_daily_limit
+    # Vài worker chạy cùng lúc có thể vượt vài lượt, chấp nhận được.
+    if model != "mock" and db.ai_calls_today() >= limit:
+        raise AiUnavailable(f"Đã hết {limit} lượt AI trong 24 giờ, mai thử lại")
     started = time.monotonic()
 
     def elapsed_ms() -> int:
         return round((time.monotonic() - started) * 1000)
 
     try:
-        result = mock_provider(image)
+        result = provider(image)
     except Exception as exc:
-        db.record_ai_call(item_id, "classify", "mock", elapsed_ms(), error=type(exc).__name__)
+        usage = exc.usage if isinstance(exc, BadAnswer) else {}
+        db.record_ai_call(
+            item_id, "classify", model, elapsed_ms(), error=type(exc).__name__, **usage
+        )
         raise
     db.record_ai_call(
         item_id,

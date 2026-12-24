@@ -6,4 +6,5 @@ os.environ |= {
     "DATABASE_URL": "postgresql+psycopg://unused",
     "S3_ENDPOINT": "http://unused",
     "S3_BUCKET": "unused",
+    "AI_PROVIDER": "mock",
 }

@@ -1,9 +1,11 @@
+import httpx2 as httpx
 import psycopg
 import pytest
 from celery.exceptions import Retry, SoftTimeLimitExceeded
+from openai import APITimeoutError
 
 from app import db, storage, tasks
-from app.classify import MOCK_SAMPLES
+from app.classify import MOCK_SAMPLES, AiUnavailable
 from app.cutout import NothingFound
 from app.db import ItemFiles
 
@@ -115,6 +117,20 @@ def test_connection_errors_are_retried_then_fail(world, monkeypatch) -> None:
     with pytest.raises(psycopg.OperationalError):
         run(retries=3)
     assert world.error
+
+
+def test_openai_timeout_is_retried(world, monkeypatch) -> None:
+    timeout = APITimeoutError(httpx.Request("POST", "http://openai"))
+    monkeypatch.setattr(tasks, "classify", raising(timeout))
+    with pytest.raises(Retry):
+        run()
+    assert world.error is None
+
+
+def test_ai_unavailable_tells_the_user_why(world, monkeypatch) -> None:
+    monkeypatch.setattr(tasks, "classify", raising(AiUnavailable("hết lượt")))
+    run()
+    assert world.error == "hết lượt" and world.item.cutout_key
 
 
 def test_classify_error_keeps_the_cutout(world, monkeypatch) -> None:
