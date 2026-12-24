@@ -1,0 +1,7 @@
+# Dashboard nằm trong git. Sửa trên giao diện thì phải export JSON rồi chép đè vào file.
+apiVersion: 1
+providers:
+  - name: fashionista
+    type: file
+    options:
+      path: /etc/grafana/dashboards

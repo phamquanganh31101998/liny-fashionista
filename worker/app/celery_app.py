@@ -3,6 +3,7 @@
 from celery import Celery
 from kombu import Exchange, Queue
 
+from app import metrics  # noqa: F401 # nối các signal đo job
 from app.config import get_settings
 
 app = Celery("fashionista", broker=get_settings().redis_url, include=["app.tasks"])

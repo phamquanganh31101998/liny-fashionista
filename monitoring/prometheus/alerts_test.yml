@@ -1,0 +1,56 @@
+# Chạy: make check-monitoring
+rule_files: [alerts.yml]
+evaluation_interval: 15s
+
+tests:
+  - name: Mọi thứ ổn thì không báo gì
+    interval: 15s
+    input_series:
+      - { series: 'up{job="api"}', values: "1x80" }
+      - { series: 'app_dependency_up{name="redis"}', values: "1x80" }
+      - { series: "app_oldest_unfinished_item_seconds", values: "30x80" }
+      - { series: 'ai_calls_total{result="error"}', values: "5x80" }
+      - { series: "ai_calls_last_24h", values: "79x80" }
+      - { series: "ai_daily_limit", values: "100x80" }
+      - { series: 'http_request_duration_seconds_count{status="500"}', values: "9x80" }
+    alert_rule_test:
+      - { eval_time: 20m, alertname: ServiceDown }
+      - { eval_time: 20m, alertname: DependencyDown }
+      - { eval_time: 20m, alertname: ItemStuck }
+      - { eval_time: 20m, alertname: AiErrors }
+      - { eval_time: 20m, alertname: AiLimitClose }
+      - { eval_time: 20m, alertname: ApiErrors }
+
+  - name: Hỏng thì báo
+    interval: 15s
+    input_series:
+      - { series: 'up{job="worker"}', values: "0x80" }
+      - { series: 'app_dependency_up{name="redis"}', values: "0x80" }
+      - { series: "app_oldest_unfinished_item_seconds", values: "0+15x80" }
+      - { series: 'ai_calls_total{result="error"}', values: "0x40 4x40" }
+      - { series: "ai_calls_last_24h", values: "80x80" }
+      - { series: "ai_daily_limit", values: "100x80" }
+      - { series: 'http_request_duration_seconds_count{status="500"}', values: "0x60 4x20" }
+    alert_rule_test:
+      - eval_time: 1m # khởi động lại trong 2 phút thì chưa báo
+        alertname: ServiceDown
+      - eval_time: 18m
+        alertname: ServiceDown
+        exp_alerts:
+          - { exp_labels: { job: worker }, exp_annotations: { summary: "worker không trả lời" } }
+      - eval_time: 18m
+        alertname: DependencyDown
+        exp_alerts:
+          - { exp_labels: { name: redis }, exp_annotations: { summary: "API không gọi được redis" } }
+      - eval_time: 18m
+        alertname: ItemStuck
+        exp_alerts: [{ exp_annotations: { summary: "Có món đồ chờ xử lý hơn 10 phút" } }]
+      - eval_time: 18m
+        alertname: AiErrors
+        exp_alerts: [{ exp_annotations: { summary: "AI lỗi từ 3 lần trong 1 giờ" } }]
+      - eval_time: 18m
+        alertname: AiLimitClose
+        exp_alerts: [{ exp_annotations: { summary: "Đã dùng hơn 80% số lượt AI trong 24 giờ" } }]
+      - eval_time: 18m
+        alertname: ApiErrors
+        exp_alerts: [{ exp_annotations: { summary: "API lỗi 5xx nhiều lần trong 10 phút" } }]

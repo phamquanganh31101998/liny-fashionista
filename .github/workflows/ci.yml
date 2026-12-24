@@ -41,7 +41,7 @@ jobs:
           if changed 'api/|compose\.yml'; then python+=(api); fi
           if changed 'worker/|api/app/models\.py'; then python+=(worker); fi
           if changed 'web/'; then web=true; else web=false; fi
-          if changed 'api/|worker/|web/|scripts/|compose\.yml|\.env\.example'; then stack=true; else stack=false; fi
+          if changed 'api/|worker/|web/|scripts/|monitoring/|compose\.yml|\.env\.example'; then stack=true; else stack=false; fi
           {
             echo "python=$(jq -cn '$ARGS.positional' --args "${python[@]}")"
             echo "web=$web"
@@ -136,9 +136,13 @@ jobs:
         run: docker compose up -d --no-build --wait --wait-timeout 180
       - name: Smoke test
         run: ./scripts/smoke.sh
+      - name: Kiểm tra Prometheus, Grafana
+        run: |
+          docker compose --profile monitoring up -d --no-build --wait --wait-timeout 120
+          ./scripts/check-monitoring.sh
       - name: Log các container
         if: failure()
-        run: docker compose ps -a; docker compose logs --no-color --tail=200
+        run: docker compose --profile monitoring ps -a; docker compose --profile monitoring logs --no-color --tail=200
 
       # Chỉ báo lỗi với lỗ hổng nặng đã có bản vá, tức là thứ mình sửa được bằng cách nâng phiên bản.
       - name: Quét image api

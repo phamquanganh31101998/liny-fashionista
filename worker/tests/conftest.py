@@ -1,4 +1,5 @@
 import os
+import tempfile
 
 # Phải đặt trước khi import app: config được đọc lúc import.
 os.environ |= {
@@ -7,4 +8,5 @@ os.environ |= {
     "S3_ENDPOINT": "http://unused",
     "S3_BUCKET": "unused",
     "AI_PROVIDER": "mock",
+    "PROMETHEUS_MULTIPROC_DIR": tempfile.mkdtemp(prefix="fashionista-test-metrics-"),
 }

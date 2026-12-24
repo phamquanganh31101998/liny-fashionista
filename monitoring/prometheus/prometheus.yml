@@ -1,0 +1,14 @@
+global:
+  scrape_interval: 15s
+  scrape_timeout: 12s # API hỏi cả Postgres, Redis, storage; nơi nào treo thì vẫn kịp trả lời
+  evaluation_interval: 15s
+
+rule_files: [alerts.yml]
+
+scrape_configs:
+  - job_name: api
+    static_configs: [{ targets: ["api:9000"] }]
+  - job_name: worker
+    static_configs: [{ targets: ["worker:9000"] }]
+  - job_name: prometheus
+    static_configs: [{ targets: ["localhost:9090"] }]
