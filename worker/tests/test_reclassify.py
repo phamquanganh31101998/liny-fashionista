@@ -4,7 +4,7 @@ from app import db, reclassify
 from app.classify import MOCK_SAMPLES
 from app.config import Settings
 
-FAKE = MOCK_SAMPLES[0].model_dump(mode="json")
+FAKE = {"category": MOCK_SAMPLES[0][0]} | MOCK_SAMPLES[0][1]
 EMPTY = dict.fromkeys(FAKE)
 
 

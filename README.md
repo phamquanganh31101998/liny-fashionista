@@ -58,8 +58,11 @@ Gọi qua <http://localhost:8090/api>, thử nhanh bằng [Swagger](http://local
 |---|---|---|
 | `POST` | `/auth/login` | `{"username", "password"}` → cookie `session`. Sai 10 lần thì khoá tên đó 15 phút |
 | `POST` | `/auth/logout` | Xoá phiên đang dùng |
-| `POST` | `/items` | Field `image` (JPEG, PNG, WebP, HEIC, tối đa 10MB) → `202`, món đồ ở trạng thái `pending` |
-| `GET` | `/items` | Cả tủ, mới nhất trước. Lọc: `?category=puffer` |
+| `POST` | `/items` | Field `image` (JPEG, PNG, WebP, HEIC, tối đa 10MB), `category_id` nếu tự chọn loại → `202`, món đồ ở trạng thái `pending` |
+| `GET` | `/items` | Cả tủ, mới nhất trước. Lọc: `?category_id=...` |
+| `GET` | `/categories` | Các loại, kèm số món |
+| `POST`, `PUT` | `/categories`, `/categories/{id}` | `{"name", "kind", "add_item_ids", "remove_item_ids"}`: tạo hoặc sửa loại, thêm và bỏ món. Trùng tên thì trả `409` |
+| `DELETE` | `/categories/{id}` | Xoá loại, các món trong đó thành chưa phân loại |
 | `GET` | `/items/{id}` | Một món đồ |
 | `GET` | `/items/{id}/image` | Ảnh gốc |
 | `GET` | `/items/{id}/cutout` | Ảnh đã tách nền (WebP nền trong suốt), có khi `has_cutout` là `true` |
@@ -88,7 +91,7 @@ make migration m="add outfits"   # 2. Tạo migration, rồi đọc lại file v
 make check                       # 3. Test chạy migration trên Postgres riêng, không đụng dữ liệu đang có
 ```
 
-Alembic không tự nhận ra thay đổi ở `CHECK` (vd thêm loại quần áo), phần đó phải tự viết vào migration.
+Alembic không tự nhận ra thay đổi ở `CHECK` (vd thêm một vai trò của loại quần áo), phần đó phải tự viết vào migration.
 
 ## CI
 

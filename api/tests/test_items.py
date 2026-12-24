@@ -13,8 +13,8 @@ from app.auth import require_user
 from app.db import get_db
 from app.items import MAX_UPLOAD_BYTES
 from app.main import app
-from app.models import Category, Item, ItemStatus
-from tests.conftest import ready_item
+from app.models import Item, ItemStatus
+from tests.conftest import default_category, ready_item
 
 GPS_IFD = 0x8825
 ORIENTATION = 0x0112
@@ -141,13 +141,15 @@ def test_nothing_is_left_behind_when_the_queue_is_down(client, db, files, monkey
 
 
 def test_list_is_newest_first_and_filters_by_category(client, db) -> None:
-    shoes = add(db, category=Category.SHOES)
-    puffer = add(db, category=Category.PUFFER)
+    category = default_category(db, "Giày")
+    shoes = add(db, category=category)
+    other = add(db)
 
-    assert [i["id"] for i in client.get("/items").json()] == [str(puffer.id), str(shoes.id)]
-    filtered = client.get("/items", params={"category": "shoes"}).json()
+    items = client.get("/items").json()
+    assert [i["id"] for i in items] == [str(other.id), str(shoes.id)]
+    assert [i["category"] for i in items] == [None, {"id": str(category.id), "name": "Giày"}]
+    filtered = client.get("/items", params={"category_id": str(category.id)}).json()
     assert [i["id"] for i in filtered] == [str(shoes.id)]
-    assert client.get("/items", params={"category": "pyjamas"}).status_code == 422
 
 
 def test_read_item_and_image(client) -> None:
@@ -186,20 +188,43 @@ def test_unknown_item_is_404(client, method, path) -> None:
 
 
 def test_patch_changes_only_the_given_fields(client, db) -> None:
-    item = add(db, category=Category.PUFFER, warmth=5, pattern="kẻ")
+    item = add(db, category=default_category(db, "Áo phao"), warmth=5, pattern="kẻ")
+    jacket = str(default_category(db, "Áo khoác").id)
 
     body = client.patch(
-        f"/items/{item.id}", json={"category": "jacket", "colors": [" xanh "], "pattern": None}
+        f"/items/{item.id}", json={"category_id": jacket, "colors": [" xanh "], "pattern": None}
     ).json()
 
-    assert (body["category"], body["colors"], body["pattern"]) == ("jacket", ["xanh"], None)
-    assert body["warmth"] == 5
+    assert body["category"] == {"id": jacket, "name": "Áo khoác"}
+    assert (body["colors"], body["pattern"], body["warmth"]) == (["xanh"], None, 5)
+
+    assert client.patch(f"/items/{item.id}", json={"warmth": 2}).json()["category"]["id"] == jacket
+    body = client.patch(f"/items/{item.id}", json={"category_id": None}).json()
+    assert body["category"] is None
+
+
+def test_unknown_category_is_rejected(client, db, files) -> None:
+    unknown = str(uuid.uuid4())
+    item = add(db)
+    assert client.patch(f"/items/{item.id}", json={"category_id": unknown}).status_code == 404
+    data = {"category_id": unknown}
+    response = client.post("/items", files={"image": ("anh", photo())}, data=data)
+    assert response.status_code == 404
+    assert not files
+
+
+def test_upload_can_choose_the_category(client, db) -> None:
+    category = default_category(db, "Quần đùi")
+    data = {"category_id": str(category.id)}
+    body = client.post("/items", files={"image": ("anh", photo())}, data=data).json()
+    assert body["category"]["name"] == "Quần đùi"
+    assert db.scalars(select(Item.category_id)).one() == category.id
 
 
 @pytest.mark.parametrize(
     "body",
     [
-        {"category": "pyjamas"},
+        {"category_id": "pyjamas"},
         {"warmth": 6},
         {"warmth": None},
         {"colors": [""]},

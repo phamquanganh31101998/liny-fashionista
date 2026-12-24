@@ -11,11 +11,12 @@ from app import ai, db
 from app.classify import MOCK_SAMPLES, Classification
 from app.config import Settings
 
-GOOD = MOCK_SAMPLES[0].model_dump_json()
+ANSWER = Classification(category=1, **MOCK_SAMPLES[0][1])
+GOOD = ANSWER.model_dump_json()
 
 
 def ask() -> ai.AiResult:
-    return ai.ask(Classification, "phân loại", {"type": "input_text", "text": "áo"})
+    return ai.ask(Classification, "phân loại", [{"type": "input_text", "text": "áo"}])
 
 
 @pytest.fixture
@@ -63,7 +64,7 @@ def text(value: str) -> dict:
 
 def test_reads_the_answer_and_its_cost(openai) -> None:
     sent = openai(200, answer(text(GOOD)))
-    assert ask() == (MOCK_SAMPLES[0], 1000, 200, Decimal("0.0002"))
+    assert ask() == (ANSWER, 1000, 200, Decimal("0.0002"))
     [request] = sent
     assert request["store"] is False
     assert request["text"]["format"]["strict"] is True
@@ -74,7 +75,7 @@ def test_reads_the_answer_and_its_cost(openai) -> None:
     [
         answer({"type": "refusal", "refusal": "no"}),
         answer(text(GOOD[:20]), "incomplete"),
-        answer(text(GOOD.replace("t_shirt", "pyjamas"))),
+        answer(text(GOOD.replace('"warmth":1', '"warmth":9'))),
     ],
 )
 def test_unusable_answers_still_report_their_cost(openai, body) -> None:

@@ -78,7 +78,7 @@ footer {
 }
 
 .tabs {
-  position: fixed; inset: auto 0 0; display: grid; grid-template-columns: 1fr 1fr;
+  position: fixed; inset: auto 0 0; display: grid; grid-template-columns: repeat(3, 1fr);
   padding-bottom: env(safe-area-inset-bottom); border-top: 1px solid var(--line); background: #ffffff;
 }
 .tabs button { min-height: 3.5rem; color: var(--muted); }
@@ -125,6 +125,35 @@ dialog::backdrop { background: rgb(42 34 48 / 0.5); }
   position: absolute; top: 1.5rem; right: 1.5rem; min-height: 2.75rem; padding: 0 1rem;
   border-radius: 999px; background: #ffffff; font-weight: 700;
 }
+.sheet > h2 + .close { top: 0.625rem; right: 0; } /* ngang hàng tiêu đề, không nằm trên ảnh */
+
+.group { margin-bottom: 1.5rem; }
+.group h2 { font-size: 0.9375rem; font-weight: 400; color: var(--muted); }
+.group ul { list-style: none; }
+.group button {
+  display: flex; justify-content: space-between; gap: 1rem; width: 100%; min-height: 3.25rem;
+  align-items: center; padding: 0; text-align: left; border-bottom: 1px solid var(--line);
+}
+.group button span:last-child { flex: none; color: var(--muted); }
+
+.previews { display: flex; align-items: center; gap: 0.5rem; }
+.previews img { width: 4.5rem; height: 6rem; object-fit: cover; border-radius: 0.75rem; background: var(--tile); }
+.options { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.options button { min-height: 2.75rem; padding: 0 1rem; border-radius: 999px; background: var(--tile); }
+.secondary { min-height: 3.25rem; border-radius: 999px; background: var(--tile); font-weight: 700; }
+.plain { min-height: 2.75rem; color: var(--muted); }
+
+.picker {
+  display: grid; grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr)); gap: 0.75rem 0.5rem;
+  margin-top: 0.75rem; list-style: none;
+}
+.picker button { width: 100%; padding: 0; border-radius: 0.75rem; font-size: 0.875rem; color: var(--muted); }
+.picker img {
+  display: block; width: 100%; height: 7rem; object-fit: contain; padding: 0.5rem;
+  border: 3px solid transparent; border-radius: 0.75rem; background: var(--tile);
+}
+.picker button[aria-pressed="true"] { color: var(--plum); font-weight: 700; }
+.picker button[aria-pressed="true"] img { border-color: var(--plum); }
 
 form { display: grid; gap: 0.875rem; }
 form label { display: grid; gap: 0.25rem; min-width: 0; color: var(--muted); font-size: 0.9375rem; }
@@ -137,7 +166,10 @@ form input:not([type="checkbox"]), form select, form textarea {
 form .check { display: flex; align-items: center; gap: 0.75rem; min-height: 2.75rem; color: var(--ink); font-size: inherit; }
 .check input { width: 1.5rem; height: 1.5rem; accent-color: var(--plum); }
 .error { color: var(--danger); }
-.actions { display: flex; gap: 0.75rem; }
+.actions {
+  position: sticky; bottom: 0; display: flex; gap: 0.75rem;
+  margin: 0 -1rem; padding: 0.75rem 1rem; background: #ffffff;
+}
 .actions .primary { flex: 1; }
 .actions .danger { min-height: 3.25rem; padding: 0 1.5rem; color: var(--danger); font-weight: 700; }
 

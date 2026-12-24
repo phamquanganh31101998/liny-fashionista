@@ -12,9 +12,9 @@ from app import queue, suggestions
 from app.auth import require_user
 from app.db import get_db
 from app.main import app
-from app.models import Category, Suggestion
+from app.models import Suggestion
 from app.schemas import Weather
-from tests.conftest import ready_item
+from tests.conftest import default_category, ready_item
 
 DAY = date(2026, 12, 24)
 WEATHER = Weather(
@@ -41,7 +41,7 @@ def client(db: Session, jobs: list, monkeypatch: pytest.MonkeyPatch) -> Iterator
 
 @pytest.fixture
 def dress(db: Session) -> None:
-    db.add(ready_item(category=Category.DRESS))
+    db.add(ready_item(category=default_category(db, "Váy liền")))
     db.commit()
 
 
@@ -66,14 +66,15 @@ def test_works_without_weather(client, db, dress, monkeypatch) -> None:
     ("categories", "code"),
     [
         ([], 409),
-        ([Category.T_SHIRT, Category.SHOES], 409),
-        ([Category.PUFFER, Category.JEANS], 409),
-        ([Category.T_SHIRT, Category.JEANS], 202),
-        ([Category.DRESS], 202),
+        ([None], 409),  # chưa phân loại
+        (["Áo cộc tay", "Giày"], 409),
+        (["Áo phao", "Quần jean"], 409),
+        (["Áo cộc tay", "Quần jean"], 202),
+        (["Váy liền"], 202),
     ],
 )
 def test_needs_enough_clothes(client, db, jobs, categories, code) -> None:
-    db.add_all(ready_item(category=category) for category in categories)
+    db.add_all(ready_item(category=name and default_category(db, name)) for name in categories)
     db.commit()
     assert client.post("/suggestions", json={}).status_code == code
     assert len(jobs) == (code == 202)

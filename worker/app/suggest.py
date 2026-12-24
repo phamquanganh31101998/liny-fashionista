@@ -8,14 +8,12 @@ from celery.utils.log import get_task_logger
 from pydantic import BaseModel, ConfigDict, Field
 
 from app import ai
-from app.classify import Category
 from app.db import History
 
 log = get_task_logger(__name__)
 
-# Phải giống luật trong api/app/suggestions.py (có test so hai bên).
-TOPS = {Category.T_SHIRT, Category.LONG_SLEEVE, Category.SWEATER}
-BOTTOMS = {Category.TROUSERS, Category.JEANS, Category.SKIRT}
+# Vai trò của các loại quyết định một bộ, theo CategoryKind trong api/app/models.py.
+MAIN_KINDS = {"top", "bottom", "dress"}
 
 MAX_OUTFITS = 4
 MAX_RATED = 15  # số bộ thích, không thích gần nhất cho AI xem
@@ -24,11 +22,12 @@ WEEKDAYS = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "T
 INSTRUCTIONS = """\
 Bạn là stylist riêng của một phụ nữ Việt Nam, phối đồ từ chính tủ đồ của cô ấy cho hôm nay.
 Dữ liệu là JSON. `tu_do` là các món đang có, mỗi món có `so` để gọi tên.
+`loai` là tên do chủ tủ đồ đặt, `vai_tro` cho biết món đó mặc ở đâu.
 
 Chọn 3 đến 4 bộ khác nhau rõ rệt. Tủ ít đồ thì ít bộ hơn cũng được, đừng lặp lại một bộ.
-- Mỗi bộ gồm một áo mặc trong (t_shirt, long_sleeve hoặc sweater) với một quần hoặc chân váy,
-  hoặc một váy liền không kèm quần hay chân váy. Trong tủ có giày thì thêm đúng một đôi.
-- Áo khoác, túi, phụ kiện: chỉ thêm khi hợp. Không quá một túi.
+- Mỗi bộ gồm một áo mặc trong (top) với một quần hoặc chân váy (bottom), hoặc một váy liền (dress)
+  không kèm quần hay chân váy. Trong tủ có giày (shoes) thì thêm đúng một đôi.
+- Áo khoác ngoài (outer), túi (bag), phụ kiện (accessory): chỉ thêm khi hợp. Không quá một túi.
 - `mong_muon` quan trọng nhất, sau đó tới thời tiết, rồi tới dịp trong ngày và màu sắc hài hoà.
 - warmth 1 rất mát đến 5 rất ấm. Theo nhiệt độ thấp nhất và cao nhất: trên 28 độ mặc đồ 1 đến 2;
   20 đến 28 độ đồ 2 đến 3; 15 đến 20 độ thêm áo khoác hoặc áo len; dưới 15 độ mặc nhiều lớp, đồ 4
@@ -67,19 +66,15 @@ class NoOutfits(Exception):
     """Không có bộ nào dùng được. Nội dung lỗi hiện cho người dùng xem."""
 
 
-def can_dress(categories: set[str]) -> bool:
-    return Category.DRESS in categories or bool(categories & TOPS and categories & BOTTOMS)
+def can_dress(kinds: set[str]) -> bool:
+    return "dress" in kinds or {"top", "bottom"} <= kinds
 
 
-def is_wearable(categories: list[str]) -> bool:
+def is_wearable(kinds: list[str]) -> bool:
     """Đủ để mặc ra đường, và không có hai món cùng một chỗ."""
-
-    def count(*wanted: str) -> int:
-        return sum(category in wanted for category in categories)
-
-    dresses, bottoms = count(Category.DRESS), count(*BOTTOMS)
-    covered = (dresses, bottoms) == (1, 0) or ((dresses, bottoms) == (0, 1) and count(*TOPS) > 0)
-    return covered and count(Category.SHOES) <= 1 and count(Category.BAG) <= 1
+    base = (kinds.count("dress"), kinds.count("bottom"))
+    covered = base == (1, 0) or (base == (0, 1) and "top" in kinds)
+    return covered and kinds.count("shoes") <= 1 and kinds.count("bag") <= 1
 
 
 def usable(answer: Outfits, items: list[dict[str, Any]]) -> list[dict[str, Any]]:
@@ -90,7 +85,7 @@ def usable(answer: Outfits, items: list[dict[str, Any]]) -> list[dict[str, Any]]
         if numbers in seen or not all(1 <= n <= len(items) for n in numbers):
             continue
         chosen = [items[n - 1] for n in dict.fromkeys(outfit.items)]
-        if not is_wearable([item["category"] for item in chosen]):
+        if not is_wearable([item["kind"] for item in chosen]):
             continue
         seen.add(numbers)
         ids = [item["id"] for item in chosen]
@@ -100,7 +95,7 @@ def usable(answer: Outfits, items: list[dict[str, Any]]) -> list[dict[str, Any]]
 
 def core(ids: list[str], items: list[dict[str, Any]]) -> frozenset[str]:
     """Các món chính của bộ. Chỉ đổi giày hay túi thì vẫn là bộ cũ."""
-    main = {i["id"] for i in items if i["category"] in TOPS | BOTTOMS | {Category.DRESS}}
+    main = {i["id"] for i in items if i["kind"] in MAIN_KINDS}
     return frozenset(ids) & main
 
 
@@ -138,6 +133,7 @@ def describe(request: dict[str, Any], items: list[dict[str, Any]], history: Hist
                 {
                     "so": number[item["id"]],
                     "loai": item["category"],
+                    "vai_tro": item["kind"],
                     "mau": item["colors"],
                     "hoa_tiet": item["pattern"],
                     "warmth": item["warmth"],
@@ -155,17 +151,17 @@ def describe(request: dict[str, Any], items: list[dict[str, Any]], history: Hist
 def mock_suggest(items: list[dict[str, Any]]) -> Outfits:
     """Ghép đại các món theo thứ tự, không xét thời tiết hay mong muốn."""
 
-    def numbers(*wanted: str) -> list[int]:
-        return [n for n, item in enumerate(items, 1) if item["category"] in wanted]
+    def numbers(kind: str) -> list[int]:
+        return [n for n, item in enumerate(items, 1) if item["kind"] == kind]
 
-    pairs = itertools.product(numbers(*TOPS), numbers(*BOTTOMS))
-    bases = [[n] for n in numbers(Category.DRESS)] + [list(pair) for pair in pairs]
+    pairs = itertools.product(numbers("top"), numbers("bottom"))
+    bases = [[n] for n in numbers("dress")] + [list(pair) for pair in pairs]
     return Outfits(
         outfits=[
             Outfit(
                 title=f"Bộ thử {n}",
                 reason="Kết quả giả để chạy thử, chưa dùng AI.",
-                items=base + numbers(Category.SHOES)[:1],
+                items=base + numbers("shoes")[:1],
             )
             for n, base in enumerate(bases[:MAX_OUTFITS], 1)
         ]
@@ -176,7 +172,7 @@ def suggest(
     request: dict[str, Any], items: list[dict[str, Any]], history: History
 ) -> list[dict[str, Any]]:
     # Món đồ có thể vừa bị xoá sau khi api kiểm tra: đừng tốn tiền hỏi khi không ghép được.
-    if not can_dress({item["category"] for item in items}):
+    if not can_dress({item["kind"] for item in items}):
         raise NoOutfits("Tủ chưa đủ đồ để phối, thêm áo, quần hoặc váy nhé")
     text = describe(request, items, history)
     for _ in range(2):
@@ -186,7 +182,7 @@ def suggest(
             real=lambda: ai.ask(
                 Outfits,
                 INSTRUCTIONS,
-                {"type": "input_text", "text": text},
+                [{"type": "input_text", "text": text}],
                 effort="medium",
                 max_output_tokens=6000,
             ),

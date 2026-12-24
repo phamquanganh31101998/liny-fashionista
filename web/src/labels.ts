@@ -1,22 +1,19 @@
-// Khớp với `Category` trong api/app/models.py, theo thứ tự hiện ở bộ lọc.
-export const CATEGORIES = {
-  t_shirt: "Áo cộc tay",
-  long_sleeve: "Áo dài tay",
-  sweater: "Áo len",
-  jacket: "Áo khoác",
-  puffer: "Áo phao",
-  trousers: "Quần âu",
-  jeans: "Quần jean",
-  skirt: "Chân váy",
+// Khớp với `CategoryKind` trong api/app/models.py, theo thứ tự hiện trong app.
+export const KINDS = {
+  top: "Áo mặc trong",
+  outer: "Áo khoác ngoài",
+  bottom: "Quần, chân váy",
   dress: "Váy liền",
-  shoes: "Giày",
+  shoes: "Giày dép",
   bag: "Túi",
   accessory: "Phụ kiện",
 };
 
-export type Category = keyof typeof CATEGORIES;
+export type Kind = keyof typeof KINDS;
 
-export const CATEGORY_LIST = Object.keys(CATEGORIES) as Category[];
+export const KIND_LIST = Object.keys(KINDS) as Kind[];
+
+export const NO_CATEGORY = "Chưa phân loại";
 
 // Mức 1 đến 5, như trong database.
 export const WARMTH = ["Rất mát", "Mát", "Vừa", "Ấm", "Rất ấm"];

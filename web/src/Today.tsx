@@ -1,6 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { imageUrl, type Item, type Outfit, readToday, setLiked, setWorn, type Today as TodayInfo } from "./api.ts";
-import { CATEGORIES } from "./labels.ts";
 import { useItems } from "./useItems.ts";
 import { useSuggestion } from "./useSuggestion.ts";
 
@@ -62,7 +61,7 @@ function OutfitCard({ outfit, items, onChanged }: CardProps) {
         {items.map((item) => (
           <figure key={item.id}>
             <img src={imageUrl(item)} alt="" decoding="async" />
-            <figcaption>{item.category && CATEGORIES[item.category]}</figcaption>
+            <figcaption>{item.category?.name}</figcaption>
           </figure>
         ))}
       </div>

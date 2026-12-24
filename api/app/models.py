@@ -21,7 +21,7 @@ from sqlalchemy import (
     text,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 
 class ItemStatus(StrEnum):
@@ -37,19 +37,17 @@ class SuggestionStatus(StrEnum):
     FAILED = "failed"
 
 
-class Category(StrEnum):
-    T_SHIRT = "t_shirt"  # áo cộc tay
-    LONG_SLEEVE = "long_sleeve"  # áo dài tay
-    SWEATER = "sweater"  # áo len
-    JACKET = "jacket"  # áo khoác
-    PUFFER = "puffer"  # áo phao
-    TROUSERS = "trousers"  # quần âu
-    JEANS = "jeans"  # quần jean
-    SKIRT = "skirt"  # chân váy
+class CategoryKind(StrEnum):
+    """Vai trò của một loại trong bộ đồ, theo thứ tự hiện trong app. Người dùng đặt tên loại tuỳ ý,
+    còn phần gợi ý dựa vào vai trò để biết một bộ đã đủ món chưa."""
+
+    TOP = "top"  # áo mặc trong
+    OUTER = "outer"  # áo khoác ngoài
+    BOTTOM = "bottom"  # quần, chân váy
     DRESS = "dress"  # váy liền
-    SHOES = "shoes"  # giày
-    BAG = "bag"  # túi
-    ACCESSORY = "accessory"  # phụ kiện
+    SHOES = "shoes"
+    BAG = "bag"
+    ACCESSORY = "accessory"
 
 
 def one_of(column: str, values: type[StrEnum]) -> str:
@@ -71,19 +69,32 @@ class Base(DeclarativeBase):
     )
 
 
+class Category(Base):
+    """Loại quần áo. Migration tạo sẵn vài loại, người dùng thêm, sửa, xoá được hết."""
+
+    __tablename__ = "categories"
+    __table_args__ = (CheckConstraint(one_of("kind", CategoryKind), name="kind"),)
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    name: Mapped[str] = mapped_column(Text, unique=True)
+    kind: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class Item(Base):
-    """Một món đồ trong tủ. Các cột từ `category` trở đi do AI điền, người dùng sửa được."""
+    """Một món đồ trong tủ. Các cột từ `category_id` trở đi do AI điền, người dùng sửa được."""
 
     __tablename__ = "items"
     __table_args__ = (
         CheckConstraint(one_of("status", ItemStatus), name="status"),
-        CheckConstraint(one_of("category", Category), name="category"),
         CheckConstraint("warmth BETWEEN 1 AND 5", name="warmth"),
         CheckConstraint("formality BETWEEN 1 AND 5", name="formality"),
-        # Món đã sẵn sàng thì phải đủ thông tin để phối đồ.
+        # Món đã sẵn sàng thì phải đủ thông tin, riêng loại thì được để trống (chưa phân loại).
         CheckConstraint(
-            "status <> 'ready' OR (cutout_key IS NOT NULL AND category IS NOT NULL"
-            " AND warmth IS NOT NULL AND formality IS NOT NULL AND rain_ok IS NOT NULL)",
+            "status <> 'ready' OR (cutout_key IS NOT NULL AND warmth IS NOT NULL"
+            " AND formality IS NOT NULL AND rain_ok IS NOT NULL)",
             name="ready_is_complete",
         ),
     )
@@ -98,7 +109,10 @@ class Item(Base):
     image_key: Mapped[str] = mapped_column(Text)  # ảnh gốc
     cutout_key: Mapped[str | None] = mapped_column(Text)  # ảnh đã tách nền
 
-    category: Mapped[str | None] = mapped_column(Text)
+    # Người dùng chọn lúc chụp thì có sẵn, worker không ghi đè.
+    category_id: Mapped[uuid.UUID | None] = mapped_column(
+        ForeignKey("categories.id", ondelete="SET NULL")
+    )
     colors: Mapped[list[str]] = mapped_column(ARRAY(Text), server_default=text("'{}'"))
     pattern: Mapped[str | None] = mapped_column(Text)  # hoạ tiết
     warmth: Mapped[int | None] = mapped_column(SmallInteger)  # 1 mát → 5 rất ấm
@@ -107,6 +121,9 @@ class Item(Base):
 
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
+
+    # passive_deletes: xoá loại thì để database tự gỡ khỏi món đồ.
+    category: Mapped[Category | None] = relationship(lazy="joined", passive_deletes=True)
 
     @property
     def has_cutout(self) -> bool:
