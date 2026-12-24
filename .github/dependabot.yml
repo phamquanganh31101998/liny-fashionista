@@ -1,0 +1,44 @@
+# Mỗi tuần mở PR cập nhật dependency. Bản minor/patch gộp chung một PR, bản major tách riêng để xem kỹ.
+version: 2
+updates:
+  - package-ecosystem: uv
+    directories: ["/api", "/worker"]
+    schedule: { interval: weekly }
+    groups:
+      python: { update-types: [minor, patch] }
+
+  - package-ecosystem: npm
+    directory: /web
+    schedule: { interval: weekly }
+    groups:
+      npm: { update-types: [minor, patch] }
+    ignore:
+      # Đi theo phiên bản Node đang chạy.
+      - { dependency-name: "@types/node", update-types: ["version-update:semver-major"] }
+
+  - package-ecosystem: docker
+    directories: ["/api", "/worker", "/web"]
+    schedule: { interval: weekly }
+    groups:
+      docker: { update-types: [minor, patch] }
+    ignore:
+      - { dependency-name: node, update-types: ["version-update:semver-major"] }
+      # Python 3.13 → 3.14 phải nâng tay cùng .python-version và pyproject.toml.
+      - { dependency-name: python, update-types: ["version-update:semver-major", "version-update:semver-minor"] }
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      compose: { update-types: [minor, patch] }
+    ignore:
+      # Postgres major mới không đọc được dữ liệu cũ, phải nâng tay kèm bước chuyển dữ liệu.
+      - { dependency-name: postgres, update-types: ["version-update:semver-major"] }
+      - { dependency-name: redis, update-types: ["version-update:semver-major"] }
+
+  # Action được ghim theo SHA, Dependabot cập nhật cả SHA lẫn số phiên bản trong comment.
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    groups:
+      actions: { update-types: [minor, patch] }
