@@ -2,7 +2,7 @@
 
 Pet project để **học DevOps và AI**: chụp ảnh quần áo → tách nền → AI phân loại → mỗi ngày gợi ý 3–4 bộ đồ theo thời tiết và mong muốn.
 
-Hiện đã nhận ảnh, tách nền và quản lý được tủ đồ. Chưa có phân loại và giao diện, nên món đồ dừng ở trạng thái `processing` sau khi tách nền.
+Hiện đã nhận ảnh, tách nền và quản lý được tủ đồ. Phân loại mới có bản giả (mock). Chưa có giao diện.
 
 ## Chạy local
 
@@ -17,7 +17,7 @@ make up
 
 Các lệnh khác: `make help`. `make check` cần thêm [uv](https://docs.astral.sh/uv/) và Node 22.
 
-Mặc định `AI_PROVIDER=mock`, không tốn tiền. Muốn gọi OpenAI thật thì sửa trong `.env`.
+Phân loại đang chạy bằng `AI_PROVIDER=mock`: **kết quả là giả, không nhìn vào ảnh**, chỉ để làm tiếp các phần khác mà không tốn tiền. Phần gọi OpenAI thật chưa làm.
 
 ## API
 

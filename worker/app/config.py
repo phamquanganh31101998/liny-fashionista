@@ -22,9 +22,10 @@ class Settings(BaseSettings):
     openai_api_key: str = ""
 
     @model_validator(mode="after")
-    def require_key_for_openai(self) -> Self:
-        if self.ai_provider == "openai" and not self.openai_api_key:
-            raise ValueError("AI_PROVIDER=openai thì phải có OPENAI_API_KEY")
+    def openai_is_not_ready(self) -> Self:
+        # Dừng ngay, thay vì âm thầm gán kết quả giả cho người tưởng đang dùng AI thật.
+        if self.ai_provider == "openai":
+            raise ValueError("Chưa làm phần gọi OpenAI, hiện chỉ dùng được AI_PROVIDER=mock")
         return self
 
 

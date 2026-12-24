@@ -1,6 +1,7 @@
 """Các câu SQL của worker. Bảng do api định nghĩa (api/app/models.py)."""
 
-from typing import NamedTuple
+from decimal import Decimal
+from typing import Any, NamedTuple
 
 import psycopg
 
@@ -36,6 +37,41 @@ def save_cutout(item_id: str, key: str) -> bool:
             "UPDATE items SET cutout_key = %s, updated_at = now() WHERE id = %s", (key, item_id)
         )
     return cursor.rowcount == 1
+
+
+def finish(item_id: str, fields: dict[str, Any]) -> bool:
+    """Lưu kết quả phân loại và chuyển sang ready. False: đã bị xoá, hoặc job khác đã làm xong."""
+    with connect() as conn:
+        cursor = conn.execute(
+            "UPDATE items SET status = 'ready', category = %(category)s, colors = %(colors)s,"
+            " pattern = %(pattern)s, warmth = %(warmth)s, formality = %(formality)s,"
+            " rain_ok = %(rain_ok)s, updated_at = now()"
+            " WHERE id = %(id)s AND status = 'processing'",
+            fields | {"id": item_id},
+        )
+    return cursor.rowcount == 1
+
+
+def record_ai_call(
+    item_id: str,
+    purpose: str,
+    model: str,
+    duration_ms: int,
+    *,
+    input_tokens: int = 0,
+    output_tokens: int = 0,
+    cost_usd: Decimal = Decimal(0),
+    error: str | None = None,
+) -> None:
+    # Món đồ có thể vừa bị xoá: khi đó item_id là NULL, chi phí vẫn được ghi.
+    with connect() as conn:
+        conn.execute(
+            "INSERT INTO ai_calls (item_id, purpose, model, duration_ms, input_tokens,"
+            " output_tokens, cost_usd, error)"
+            " VALUES ((SELECT id FROM items WHERE id = %s FOR KEY SHARE),"
+            " %s, %s, %s, %s, %s, %s, %s)",
+            (item_id, purpose, model, duration_ms, input_tokens, output_tokens, cost_usd, error),
+        )
 
 
 def fail(item_id: str, message: str) -> None:

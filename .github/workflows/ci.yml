@@ -39,7 +39,7 @@ jobs:
           changed() { grep -qE "^(ALL$|\.github/workflows/|$1)" files.txt; }
           python=()
           if changed 'api/|compose\.yml'; then python+=(api); fi
-          if changed 'worker/'; then python+=(worker); fi
+          if changed 'worker/|api/app/models\.py'; then python+=(worker); fi
           if changed 'web/'; then web=true; else web=false; fi
           if changed 'api/|worker/|web/|scripts/|compose\.yml|\.env\.example'; then stack=true; else stack=false; fi
           {
