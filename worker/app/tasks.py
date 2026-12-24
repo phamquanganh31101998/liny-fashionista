@@ -5,15 +5,16 @@ from botocore.exceptions import BotoCoreError, ClientError
 from celery import Task
 from celery.utils.log import get_task_logger
 
-from app import db, openai_provider, storage
+from app import ai, db, storage
 from app.celery_app import app
-from app.classify import AiUnavailable, classify
+from app.classify import classify
 from app.cutout import NothingFound, remove_background
+from app.suggest import NoOutfits, suggest
 
 log = get_task_logger(__name__)
 
 # Lỗi kết nối tới Postgres, storage hoặc OpenAI: thường tự hết, đáng để thử lại.
-TRANSIENT = (psycopg.OperationalError, BotoCoreError, ClientError, *openai_provider.TRANSIENT)
+TRANSIENT = (psycopg.OperationalError, BotoCoreError, ClientError, *ai.TRANSIENT)
 
 
 @app.task(name="process_item", bind=True, max_retries=3)
@@ -24,7 +25,7 @@ def process_item(self: Task, item_id: str) -> None:
     except NothingFound:
         log.info("Món đồ %s: không thấy vật nào trong ảnh", item_id)
         db.fail(item_id, "Không thấy món đồ trong ảnh, thử chụp lại trên nền trơn")
-    except AiUnavailable as exc:
+    except ai.AiUnavailable as exc:
         log.error("Món đồ %s: %s", item_id, exc)
         db.fail(item_id, str(exc))
     except TRANSIENT as exc:
@@ -35,6 +36,30 @@ def process_item(self: Task, item_id: str) -> None:
     except Exception:
         # Gồm cả quá thời gian (SoftTimeLimitExceeded). Thử lại cũng sẽ lỗi như vậy.
         db.fail(item_id, "Không xử lý được ảnh")
+        raise
+
+
+@app.task(name="suggest_outfits", bind=True, max_retries=2)
+def suggest_outfits(self: Task, suggestion_id: str) -> None:
+    """Chọn các bộ đồ cho một lần hỏi "hôm nay mặc gì"."""
+    try:
+        request = db.load_suggestion(suggestion_id)
+        if request is None:
+            log.info("Gợi ý %s đã bị xoá hoặc đã xong, bỏ qua", suggestion_id)
+            return
+        outfits = suggest(request, db.ready_items(), db.recent_outfits(request["day"]))
+        db.finish_suggestion(suggestion_id, outfits)
+        log.info("Gợi ý %s: xong, %d bộ", suggestion_id, len(outfits))
+    except (ai.AiUnavailable, NoOutfits) as exc:
+        log.error("Gợi ý %s: %s", suggestion_id, exc)
+        db.fail_suggestion(suggestion_id, str(exc))
+    except TRANSIENT as exc:
+        if self.request.retries < self.max_retries:
+            raise self.retry(exc=exc, countdown=3) from exc  # người dùng đang chờ
+        db.fail_suggestion(suggestion_id, "Chưa gợi ý được, thử lại sau")
+        raise
+    except Exception:
+        db.fail_suggestion(suggestion_id, "Chưa gợi ý được, thử lại sau")
         raise
 
 

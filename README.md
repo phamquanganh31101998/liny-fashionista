@@ -2,7 +2,7 @@
 
 Pet project để **học DevOps và AI**: chụp ảnh quần áo → tách nền → AI phân loại → mỗi ngày gợi ý 3–4 bộ đồ theo thời tiết và mong muốn.
 
-Hiện đã chụp đồ, tách nền, xem và sửa được tủ đồ. AI phân loại bằng OpenAI hoặc bản giả (mock). Chưa có phần gợi ý.
+Hiện đã chụp đồ, tách nền, phân loại, sửa được tủ đồ, và gợi ý bộ đồ theo thời tiết Hà Nội với mong muốn trong ngày. AI là OpenAI hoặc bản giả (mock).
 
 ## Chạy local
 
@@ -25,7 +25,7 @@ Không có trang đăng ký. Chạy lại lệnh này để đổi mật khẩu,
 
 Các lệnh khác: `make help`. `make check` cần thêm [uv](https://docs.astral.sh/uv/) và Node 22.
 
-## AI phân loại
+## AI
 
 Mặc định là `AI_PROVIDER=mock`: **kết quả là giả, không nhìn vào ảnh**, không tốn tiền. Để dùng OpenAI, sửa `.env` rồi chạy `make up`:
 
@@ -35,9 +35,9 @@ OPENAI_API_KEY=...    # không commit, repo này public
 AI_DAILY_LIMIT=100    # số lần gọi tối đa trong 24 giờ
 ```
 
-- Chỉ ảnh **đã tách nền** được gửi cho OpenAI.
+- Phân loại: chỉ ảnh **đã tách nền** được gửi cho OpenAI. Gợi ý: chỉ gửi mô tả các món (loại, màu...), thời tiết và mong muốn đã nhập, không gửi ảnh.
 - `make reclassify` phân loại lại các món đang mang kết quả giả hoặc bị lỗi. Món đã sửa tay được giữ nguyên.
-- Khi đang bật OpenAI, `make smoke` cũng gọi thật một lần.
+- Khi đang bật OpenAI, `make smoke` cũng gọi thật hai lần.
 - Token và chi phí từng lần gọi nằm trong bảng `ai_calls` (`make psql`).
 
 ## Cài lên iPhone
@@ -52,7 +52,7 @@ Trước Phase 2, app chỉ dùng được ở nhà khi máy tính đang bật. 
 
 ## API
 
-Gọi qua <http://localhost:8090/api>, thử nhanh bằng [Swagger](http://localhost:8090/api/docs). Mọi đường dẫn `/items` đều cần đăng nhập, không thì trả `401`.
+Gọi qua <http://localhost:8090/api>, thử nhanh bằng [Swagger](http://localhost:8090/api/docs). Trừ `/auth` và `/healthz`, `/readyz`, mọi đường dẫn đều cần đăng nhập, không thì trả `401`.
 
 | Method | Path | Mô tả |
 |---|---|---|
@@ -63,6 +63,10 @@ Gọi qua <http://localhost:8090/api>, thử nhanh bằng [Swagger](http://local
 | `GET` | `/items/{id}` | Một món đồ |
 | `GET` | `/items/{id}/image` | Ảnh gốc |
 | `GET` | `/items/{id}/cutout` | Ảnh đã tách nền (WebP nền trong suốt), có khi `has_cutout` là `true` |
+| `GET` | `/today` | Ngày, dịp lễ và thời tiết. `weather` là `null` nếu không lấy được |
+| `POST` | `/suggestions` | `{"wish"}` → `202`, worker chọn đồ. Tủ chưa đủ một bộ thì trả `409` |
+| `GET` | `/suggestions/latest` | Lần gợi ý mới nhất của hôm nay, hoặc `null` |
+| `DELETE` | `/suggestions/{id}` | Xoá một lần gợi ý |
 | `PATCH` | `/items/{id}` | Sửa thông tin AI đoán sai. Chỉ sửa được khi `ready`, còn lại trả `409` |
 | `DELETE` | `/items/{id}` | Xoá món đồ và ảnh |
 

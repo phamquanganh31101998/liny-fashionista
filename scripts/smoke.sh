@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Kiểm tra stack đang chạy: trang web, API (Postgres, Redis, storage), đăng nhập, và một ảnh đi hết đường tách nền, phân loại.
+# Kiểm tra stack đang chạy: trang web, API (Postgres, Redis, storage), đăng nhập, một ảnh đi hết đường tách nền, phân loại, rồi một lần gợi ý.
 # Dùng một tài khoản tạm, xong thì xoá.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -18,9 +18,10 @@ echo; echo "OK  api"
 code=$(curl -sS --max-time 10 -o /dev/null -w '%{http_code}' "$web/api/items")
 if [ "$code" != 401 ]; then echo "LỖI: chưa đăng nhập mà /items trả $code" >&2; exit 1; fi
 
-user="smoke-$RANDOM$RANDOM" password=$(openssl rand -hex 16) jar=$(mktemp) item=
+user="smoke-$RANDOM$RANDOM" password=$(openssl rand -hex 16) jar=$(mktemp) item='' suggestion=''
 # shellcheck disable=SC2317,SC2329 # được gọi qua trap
 cleanup() {
+  if [ -n "$suggestion" ]; then api -X DELETE "$web/api/suggestions/$suggestion" || true; fi
   if [ -n "$item" ]; then api -X DELETE "$web/api/items/$item" || true; fi
   docker compose exec -T api python -m app.users remove "$user" || true
   rm -f "$jar"
@@ -44,15 +45,24 @@ item=$(sed -E 's/.*"id":"([^"]+)".*/\1/' <<<"$created")
 api -o /dev/null "$web/api/items/$item/image"
 echo "OK  upload"
 
-for _ in $(seq 60); do
-  state=$(api "$web/api/items/$item")
-  if grep -qF '"status":"ready"' <<<"$state"; then
-    api -o /dev/null "$web/api/items/$item/cutout"
-    echo "OK  worker"
-    exit 0
-  fi
-  if grep -qF '"status":"failed"' <<<"$state"; then break; fi
-  sleep 1
-done
-echo "LỖI: worker không xử lý được ảnh: $state" >&2
-exit 1
+wait_ready() { # wait_ready <đường dẫn>
+  local state
+  for _ in $(seq 60); do
+    state=$(api "$web/api/$1")
+    if grep -qF '"status":"ready"' <<<"$state"; then return; fi
+    if grep -qF '"status":"failed"' <<<"$state"; then break; fi
+    sleep 1
+  done
+  echo "LỖI: worker không làm xong $1: $state" >&2
+  exit 1
+}
+wait_ready "items/$item"
+api -o /dev/null "$web/api/items/$item/cutout"
+echo "OK  worker"
+
+# Sửa thành váy liền, để một món là đủ một bộ. Thời tiết có thể thiếu, vẫn phải gợi ý được.
+api -o /dev/null -X PATCH --json '{"category":"dress"}' "$web/api/items/$item"
+created=$(api --json '{"wish":"smoke"}' "$web/api/suggestions")
+suggestion=$(sed -E 's/^\{"id":"([^"]+)".*/\1/' <<<"$created")
+wait_ready suggestions/latest
+echo "OK  suggestion"

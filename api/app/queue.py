@@ -21,3 +21,10 @@ def get_celery() -> Celery:
 
 def enqueue_item(item_id: uuid.UUID) -> None:
     get_celery().send_task("process_item", args=[str(item_id)], queue="images", retry=False)
+
+
+def enqueue_suggestion(suggestion_id: uuid.UUID) -> None:
+    # Queue riêng: vừa thêm nhiều ảnh thì gợi ý không phải chờ xử lý hết ảnh.
+    get_celery().send_task(
+        "suggest_outfits", args=[str(suggestion_id)], queue="suggestions", retry=False
+    )

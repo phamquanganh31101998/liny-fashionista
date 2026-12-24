@@ -15,6 +15,31 @@ export type Item = {
 
 export type ItemPatch = Pick<Item, "category" | "colors" | "pattern" | "warmth" | "formality" | "rain_ok">;
 
+export type Today = {
+  day: string;
+  holiday: string | null;
+  weather: {
+    place: string;
+    condition: string;
+    temperature: number;
+    feels_like: number;
+    low: number;
+    high: number;
+    rain_chance: number | null;
+  } | null;
+};
+
+export type Outfit = { title: string; reason: string; item_ids: string[] };
+
+export type Suggestion = {
+  id: string;
+  status: "pending" | "ready" | "failed";
+  error: string | null;
+  wish: string;
+  weather: Today["weather"];
+  outfits: Outfit[];
+};
+
 /** Sự kiện trên `window` khi API báo chưa đăng nhập. */
 export const SIGNED_OUT = "signed-out";
 
@@ -68,6 +93,24 @@ export async function updateItem(id: string, patch: ItemPatch): Promise<void> {
 
 export async function deleteItem(id: string): Promise<void> {
   await request(`/items/${id}`, { method: "DELETE" });
+}
+
+export async function readToday(): Promise<Today> {
+  return (await request("/today")).json();
+}
+
+/** Lần gợi ý mới nhất của hôm nay, hoặc null. */
+export async function latestSuggestion(): Promise<Suggestion | null> {
+  return (await request("/suggestions/latest")).json();
+}
+
+export async function askSuggestion(wish: string): Promise<Suggestion> {
+  const response = await request("/suggestions", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ wish }),
+  });
+  return response.json();
 }
 
 export function imageUrl(item: Item): string {

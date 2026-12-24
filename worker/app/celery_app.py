@@ -1,6 +1,7 @@
 """Chạy worker:  celery -A app.celery_app worker --loglevel=info"""
 
 from celery import Celery
+from kombu import Exchange, Queue
 
 from app.config import get_settings
 
@@ -14,7 +15,9 @@ app.conf.update(
     # Đổi lại một job có thể chạy 2 lần: task phải chịu được điều đó.
     task_acks_late=True,
     task_reject_on_worker_lost=True,
-    # Queue api gửi job vào.
+    # Các queue api gửi job vào. Worker lấy luân phiên, nên gợi ý không phải chờ hết ảnh.
+    # Phải ghi rõ exchange và khoá: để trống thì cả hai queue đều nhận job của queue mặc định.
+    task_queues=[Queue(n, Exchange(n), routing_key=n) for n in ("images", "suggestions")],
     task_default_queue="images",
     # Quá giờ thì báo lỗi, vẫn không dừng thì kill. Phải ngắn hơn stop_grace_period (60s).
     task_soft_time_limit=45,

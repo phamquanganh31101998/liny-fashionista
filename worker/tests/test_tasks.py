@@ -5,7 +5,8 @@ from celery.exceptions import Retry, SoftTimeLimitExceeded
 from openai import APITimeoutError
 
 from app import db, storage, tasks
-from app.classify import MOCK_SAMPLES, AiUnavailable
+from app.ai import AiUnavailable
+from app.classify import MOCK_SAMPLES
 from app.cutout import NothingFound
 from app.db import ItemFiles
 
@@ -146,3 +147,56 @@ def test_other_errors_fail_at_once(world, monkeypatch, exc) -> None:
     with pytest.raises(type(exc)):
         run()
     assert world.error
+
+
+# --- Gợi ý bộ đồ ---
+
+
+@pytest.fixture
+def suggestion(monkeypatch: pytest.MonkeyPatch) -> dict:
+    saved: dict = {}
+    monkeypatch.setattr(db, "load_suggestion", lambda _: {"day": None})
+    monkeypatch.setattr(db, "ready_items", list)
+    monkeypatch.setattr(db, "recent_outfits", lambda _: [])
+    monkeypatch.setattr(db, "finish_suggestion", lambda _, outfits: saved.update(outfits=outfits))
+    monkeypatch.setattr(db, "fail_suggestion", lambda _, message: saved.update(error=message))
+    monkeypatch.setattr(tasks.suggest_outfits, "retry", lambda **_: Retry())
+    monkeypatch.setattr(tasks, "suggest", lambda *_: ["bộ 1"])
+    return saved
+
+
+def run_suggest(retries: int = 0) -> None:
+    tasks.suggest_outfits.push_request(retries=retries, called_directly=False)
+    try:
+        tasks.suggest_outfits.run("1")
+    finally:
+        tasks.suggest_outfits.pop_request()
+
+
+def test_suggestion_is_saved(suggestion) -> None:
+    run_suggest()
+    assert suggestion == {"outfits": ["bộ 1"]}
+
+
+def test_finished_suggestion_is_not_paid_for_twice(suggestion, monkeypatch) -> None:
+    monkeypatch.setattr(db, "load_suggestion", lambda _: None)
+    monkeypatch.setattr(tasks, "suggest", raising(AssertionError()))
+    run_suggest()
+    assert not suggestion
+
+
+@pytest.mark.parametrize("exc", [AiUnavailable("hết lượt"), tasks.NoOutfits("hết lượt")])
+def test_suggestion_problems_tell_the_user_why(suggestion, monkeypatch, exc) -> None:
+    monkeypatch.setattr(tasks, "suggest", raising(exc))
+    run_suggest()
+    assert suggestion == {"error": "hết lượt"}
+
+
+def test_suggestion_connection_errors_are_retried_then_fail(suggestion, monkeypatch) -> None:
+    monkeypatch.setattr(tasks, "suggest", raising(psycopg.OperationalError()))
+    with pytest.raises(Retry):
+        run_suggest()
+    assert not suggestion
+    with pytest.raises(psycopg.OperationalError):
+        run_suggest(retries=2)
+    assert suggestion["error"]
