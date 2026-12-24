@@ -3,7 +3,7 @@
 from functools import lru_cache
 from typing import Literal, Self
 
-from pydantic import model_validator
+from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings
 
 
@@ -19,13 +19,13 @@ class Settings(BaseSettings):
     model_path: str = "/models/isnet-general-use.onnx"  # đóng sẵn trong image
     onnx_threads: int = 2
     ai_provider: Literal["mock", "openai"] = "mock"
-    openai_api_key: str = ""
+    openai_api_key: SecretStr = SecretStr("")
+    ai_daily_limit: int = Field(default=100, ge=0)  # số lần gọi AI thật trong 24 giờ
 
     @model_validator(mode="after")
-    def openai_is_not_ready(self) -> Self:
-        # Dừng ngay, thay vì âm thầm gán kết quả giả cho người tưởng đang dùng AI thật.
-        if self.ai_provider == "openai":
-            raise ValueError("Chưa làm phần gọi OpenAI, hiện chỉ dùng được AI_PROVIDER=mock")
+    def openai_needs_a_key(self) -> Self:
+        if self.ai_provider == "openai" and not self.openai_api_key.get_secret_value().strip():
+            raise ValueError("AI_PROVIDER=openai thì phải có OPENAI_API_KEY")
         return self
 
 

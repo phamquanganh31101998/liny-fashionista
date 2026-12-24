@@ -1,4 +1,5 @@
 import ast
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
@@ -6,7 +7,15 @@ from pydantic import ValidationError
 
 from app import classify as module
 from app import db
-from app.classify import MOCK_SAMPLES, Category, Classification, classify, mock_provider
+from app.classify import (
+    MOCK_SAMPLES,
+    AiUnavailable,
+    BadAnswer,
+    Category,
+    Classification,
+    classify,
+    mock_provider,
+)
 
 
 @pytest.fixture
@@ -49,6 +58,25 @@ def test_records_failed_calls(calls, monkeypatch) -> None:
     with pytest.raises(TimeoutError):
         classify("1", b"image")
     assert calls[0][1] == {"error": "TimeoutError"}
+
+
+def test_records_the_cost_of_unusable_answers(calls, monkeypatch) -> None:
+    def refuses(_: bytes) -> None:
+        raise BadAnswer("refused", 10, 5, Decimal("0.01"))
+
+    monkeypatch.setattr(module, "mock_provider", refuses)
+    with pytest.raises(BadAnswer):
+        classify("1", b"image")
+    assert calls[0][1]["cost_usd"] == Decimal("0.01")
+
+
+def test_daily_limit_stops_before_calling(calls, monkeypatch) -> None:
+    called = []
+    monkeypatch.setattr(module, "get_provider", lambda: (called.append, "real"))
+    monkeypatch.setattr(db, "ai_calls_today", lambda: 100)
+    with pytest.raises(AiUnavailable, match="100 lượt"):
+        classify("1", b"image")
+    assert not called and not calls
 
 
 @pytest.mark.parametrize(

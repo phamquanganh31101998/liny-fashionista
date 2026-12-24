@@ -2,7 +2,7 @@
 
 Pet project để **học DevOps và AI**: chụp ảnh quần áo → tách nền → AI phân loại → mỗi ngày gợi ý 3–4 bộ đồ theo thời tiết và mong muốn.
 
-Hiện đã chụp đồ, tách nền, xem và sửa được tủ đồ. Phân loại mới có bản giả (mock). Chưa có phần gợi ý.
+Hiện đã chụp đồ, tách nền, xem và sửa được tủ đồ. AI phân loại bằng OpenAI hoặc bản giả (mock). Chưa có phần gợi ý.
 
 ## Chạy local
 
@@ -25,7 +25,20 @@ Không có trang đăng ký. Chạy lại lệnh này để đổi mật khẩu,
 
 Các lệnh khác: `make help`. `make check` cần thêm [uv](https://docs.astral.sh/uv/) và Node 22.
 
-Phân loại đang chạy bằng `AI_PROVIDER=mock`: **kết quả là giả, không nhìn vào ảnh**, chỉ để làm tiếp các phần khác mà không tốn tiền. Phần gọi OpenAI thật chưa làm.
+## AI phân loại
+
+Mặc định là `AI_PROVIDER=mock`: **kết quả là giả, không nhìn vào ảnh**, không tốn tiền. Để dùng OpenAI, sửa `.env` rồi chạy `make up`:
+
+```bash
+AI_PROVIDER=openai
+OPENAI_API_KEY=...    # không commit, repo này public
+AI_DAILY_LIMIT=100    # số lần gọi tối đa trong 24 giờ
+```
+
+- Chỉ ảnh **đã tách nền** được gửi cho OpenAI.
+- `make reclassify` phân loại lại các món đang mang kết quả giả hoặc bị lỗi. Món đã sửa tay được giữ nguyên.
+- Khi đang bật OpenAI, `make smoke` cũng gọi thật một lần.
+- Token và chi phí từng lần gọi nằm trong bảng `ai_calls` (`make psql`).
 
 ## Cài lên iPhone
 

@@ -74,6 +74,38 @@ def record_ai_call(
         )
 
 
+def ai_calls_today() -> int:
+    """Số lần gọi AI thật trong 24 giờ qua, tính cả lần lỗi."""
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT count(*) FROM ai_calls"
+            " WHERE model <> 'mock' AND created_at > now() - interval '24 hours'"
+        ).fetchone()
+    return row[0]
+
+
+def items_to_reclassify() -> list[tuple[str, str, dict[str, Any]]]:
+    """(id, status, kết quả) của món có lần phân loại gần nhất là mock, hoặc lỗi sau tách nền."""
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT id::text, status, category, colors, pattern, warmth, formality, rain_ok"
+            " FROM items WHERE cutout_key IS NOT NULL AND (status = 'failed'"
+            " OR status IN ('ready', 'pending') AND 'mock' = (SELECT model FROM ai_calls"
+            " WHERE item_id = items.id AND purpose = 'classify' ORDER BY ai_calls.id DESC LIMIT 1))"
+            " ORDER BY created_at"
+        ).fetchall()
+    names = ("category", "colors", "pattern", "warmth", "formality", "rain_ok")
+    return [(row[0], row[1], dict(zip(names, row[2:], strict=True))) for row in rows]
+
+
+def requeue(item_id: str) -> None:
+    with connect() as conn:
+        conn.execute(
+            "UPDATE items SET status = 'pending', error = NULL, updated_at = now() WHERE id = %s",
+            (item_id,),
+        )
+
+
 def fail(item_id: str, message: str) -> None:
     with connect() as conn:
         conn.execute(

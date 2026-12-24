@@ -5,15 +5,15 @@ from botocore.exceptions import BotoCoreError, ClientError
 from celery import Task
 from celery.utils.log import get_task_logger
 
-from app import db, storage
+from app import db, openai_provider, storage
 from app.celery_app import app
-from app.classify import classify
+from app.classify import AiUnavailable, classify
 from app.cutout import NothingFound, remove_background
 
 log = get_task_logger(__name__)
 
-# Lỗi kết nối tới Postgres hoặc storage: thường tự hết, đáng để thử lại.
-TRANSIENT = (psycopg.OperationalError, BotoCoreError, ClientError)
+# Lỗi kết nối tới Postgres, storage hoặc OpenAI: thường tự hết, đáng để thử lại.
+TRANSIENT = (psycopg.OperationalError, BotoCoreError, ClientError, *openai_provider.TRANSIENT)
 
 
 @app.task(name="process_item", bind=True, max_retries=3)
@@ -24,6 +24,9 @@ def process_item(self: Task, item_id: str) -> None:
     except NothingFound:
         log.info("Món đồ %s: không thấy vật nào trong ảnh", item_id)
         db.fail(item_id, "Không thấy món đồ trong ảnh, thử chụp lại trên nền trơn")
+    except AiUnavailable as exc:
+        log.error("Món đồ %s: %s", item_id, exc)
+        db.fail(item_id, str(exc))
     except TRANSIENT as exc:
         if self.request.retries < self.max_retries:
             raise self.retry(exc=exc, countdown=5 * 2**self.request.retries) from exc

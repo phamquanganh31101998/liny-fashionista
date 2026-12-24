@@ -108,6 +108,7 @@ services:
       <<: *common-env
       AI_PROVIDER: ${AI_PROVIDER:-mock}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      AI_DAILY_LIMIT: ${AI_DAILY_LIMIT:-100}
     # Cho worker thời gian làm nốt job trước khi bị kill (mặc định chỉ 10s).
     stop_grace_period: 60s
     depends_on:

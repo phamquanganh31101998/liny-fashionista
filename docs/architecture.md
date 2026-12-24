@@ -8,8 +8,6 @@
                                      Redis ──► worker (Celery) : tách nền, gọi AI
 ```
 
-Đây là thiết kế đích. Hiện tại phân loại mới có bản mock, chưa gọi OpenAI.
-
 ## Database
 
 Định nghĩa ở [api/app/models.py](../api/app/models.py), migration ở `api/migrations/`. `make up` tự chạy migration trước khi bật API.
@@ -38,7 +36,10 @@ Bảng bộ đồ và lịch sử mặc sẽ thêm ở Phase 3, khi đã rõ cá
 - **Tách nền chạy trên CPU của mình**, bằng model IS-Net của rembg, không tốn tiền API. Worker gọi thẳng `onnxruntime` thay vì cài `rembg`: cùng model, nhưng ít RAM và thư viện hơn (số đo ở dưới). Model đóng sẵn trong image, có kiểm tra checksum.
 - **Job chạy lại được nhiều lần** mà không hỏng dữ liệu. Tắt worker bình thường thì làm nốt job đang chạy, job còn lại chờ trong Redis; bị kill đột ngột thì sau 10 phút job được giao lại. Lỗi kết nối thử lại 3 lần (sau 5, 10, 20 giây), lỗi khác thì `failed` ngay. Job quá 45 giây bị dừng; nếu phải kill ở giây 55 thì món đồ kẹt ở `processing`, cần xoá và chụp lại.
 - **Phân loại luôn trả về một dạng cố định** (`Classification` trong [worker/app/classify.py](../worker/app/classify.py)), dù là mock hay AI thật. Danh sách loại nằm ở cả api và worker, có test báo khi hai bên lệch nhau.
-- **Mỗi lần phân loại ghi một dòng vào `ai_calls`**, kể cả khi lỗi hoặc dùng mock (`model = 'mock'`, giá 0). Nhờ vậy lọc được món nào đang mang kết quả giả để phân loại lại sau này.
+- **Mỗi lần phân loại ghi một dòng vào `ai_calls`**, kể cả khi lỗi hoặc dùng mock (`model = 'mock'`, giá 0). Nhờ vậy lọc được món nào đang mang kết quả giả để phân loại lại (`make reclassify`).
+- **Phân loại bằng `gpt-6-luna`**, model rẻ nhất của OpenAI nhận được ảnh (12/2026). Tên model và giá nằm cạnh nhau trong [worker/app/openai_provider.py](../worker/app/openai_provider.py), đổi thì đổi cả hai.
+- **Ảnh gửi OpenAI được thu về tối đa 1024px và đặt lên nền xám.** Nền trong suốt có thể bị hiểu thành đen, làm mất đồ màu đen.
+- **Giới hạn số lần gọi trong 24 giờ** (`AI_DAILY_LIMIT`), đếm từ `ai_calls`, tính cả lần lỗi. Hết lượt, hết tiền hoặc sai key thì món đồ `failed` kèm lý do, ảnh tách nền vẫn giữ để phân loại lại.
 - **`/healthz` không kiểm tra phụ thuộc, `/readyz` thì có.** Postgres chập chờn thì API ngừng nhận request chứ không bị restart.
 - **Storage local là SeaweedFS**, không xác thực. Code dùng S3 API chuẩn, lên server chỉ đổi endpoint và khoá.
 
