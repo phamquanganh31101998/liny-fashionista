@@ -10,6 +10,7 @@ dependencies = [
     "onnxruntime>=1.23",
     "openai>=3.76.1",
     "pillow>=12",
+    "prometheus-client>=0.27",
     "psycopg[binary]>=3.2",
     "pydantic-settings>=2.6",
 ]

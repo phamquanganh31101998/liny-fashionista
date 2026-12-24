@@ -1,0 +1,37 @@
+# Cảnh báo hiện trong Grafana và Prometheus. Chưa gửi đi đâu, muốn gửi thì cần thêm Alertmanager.
+groups:
+  - name: fashionista
+    rules:
+      - alert: ServiceDown
+        expr: up{job=~"api|worker"} == 0
+        for: 2m
+        annotations:
+          summary: "{{ $labels.job }} không trả lời"
+
+      - alert: DependencyDown
+        expr: app_dependency_up == 0
+        for: 2m
+        annotations:
+          summary: "API không gọi được {{ $labels.name }}"
+
+      # Job bị kill giữa chừng thì món đồ kẹt mãi ở processing, phải xoá và chụp lại.
+      - alert: ItemStuck
+        expr: app_oldest_unfinished_item_seconds > 600
+        for: 1m
+        annotations:
+          summary: "Có món đồ chờ xử lý hơn 10 phút"
+
+      - alert: AiErrors
+        expr: sum(increase(ai_calls_total{result="error"}[1h])) > 2.5
+        annotations:
+          summary: "AI lỗi từ 3 lần trong 1 giờ"
+
+      - alert: AiLimitClose
+        expr: sum(ai_calls_last_24h) >= 0.8 * sum(ai_daily_limit)
+        annotations:
+          summary: "Đã dùng hơn 80% số lượt AI trong 24 giờ"
+
+      - alert: ApiErrors
+        expr: sum(increase(http_request_duration_seconds_count{status=~"5.."}[10m])) > 2.5
+        annotations:
+          summary: "API lỗi 5xx nhiều lần trong 10 phút"

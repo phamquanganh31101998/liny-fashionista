@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 
 from fastapi import Depends, FastAPI, Response, status
 from fastapi.concurrency import run_in_threadpool
+from prometheus_client import REGISTRY, start_http_server
 from sqlalchemy import text
 
 from app.auth import require_user
@@ -12,6 +13,7 @@ from app.categories import router as categories_router
 from app.clients import ensure_bucket, get_engine, get_redis, get_s3
 from app.config import get_settings
 from app.items import router as items_router
+from app.metrics import AppCollector, HttpMetrics
 from app.outfits import router as outfits_router
 from app.suggestions import router as suggestions_router
 from app.today import router as today_router
@@ -23,10 +25,14 @@ log = logging.getLogger(__name__)
 @asynccontextmanager
 async def lifespan(_: FastAPI) -> AsyncIterator[None]:
     await run_in_threadpool(ensure_bucket)
+    server, _thread = start_http_server(get_settings().metrics_port)
     yield
+    await run_in_threadpool(server.shutdown)
+    server.server_close()
 
 
 app = FastAPI(title="Liny Fashionista API", version="0.1.0", lifespan=lifespan)
+app.add_middleware(HttpMetrics)
 app.include_router(auth_router)
 for router in (
     items_router,
@@ -56,6 +62,7 @@ CHECKS: dict[str, Callable[[], None]] = {
     "redis": check_redis,
     "storage": check_storage,
 }
+REGISTRY.register(AppCollector(CHECKS))
 
 
 @app.get("/healthz", tags=["health"])

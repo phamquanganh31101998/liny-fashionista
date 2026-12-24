@@ -40,6 +40,21 @@ AI_DAILY_LIMIT=100    # số lần gọi tối đa trong 24 giờ
 - Khi đang bật OpenAI, `make smoke` cũng gọi thật hai lần.
 - Token và chi phí từng lần gọi nằm trong bảng `ai_calls` (`make psql`).
 
+## Theo dõi
+
+```bash
+make monitoring
+```
+
+Bật thêm Prometheus và Grafana, tốn khoảng 300MB RAM. `make up` không bật hai phần này, `make down` thì tắt hết. Chỉ mở được trên máy đang chạy:
+
+- Grafana: <http://localhost:3002>, có sẵn dashboard: tình trạng dịch vụ, chi phí AI, worker, API. Xem không cần đăng nhập; muốn sửa thì vào bằng `admin` và `GRAFANA_PASSWORD` trong `.env`.
+- Prometheus: <http://localhost:9090>, để tự viết câu hỏi PromQL và xem cảnh báo ở mục Alerts.
+
+Cảnh báo ([alerts.yml](monitoring/prometheus/alerts.yml)) **chỉ hiện trên hai trang này, chưa gửi tin nhắn đi đâu**. Sửa file trong `monitoring/prometheus/` xong thì chạy `docker compose restart prometheus`, rồi `make check-monitoring`.
+
+Dashboard nằm trong [fashionista.json](monitoring/grafana/dashboards/fashionista.json). Sửa trên giao diện thì phải export JSON rồi chép đè vào file này.
+
 ## Cài lên iPhone
 
 App là PWA: một trang web cài được ra màn hình chính, không qua App Store và không cần tài khoản Apple Developer.
@@ -98,7 +113,7 @@ Alembic không tự nhận ra thay đổi ở `CHECK` (vd thêm một vai trò c
 Mỗi PR chạy [ci.yml](.github/workflows/ci.yml), chỉ phần có thay đổi:
 
 - **Lint + test** từng service. API test với Postgres thật.
-- **Smoke test + quét bảo mật:** build image, chạy cả stack với AI mock (không cần API key), rồi quét bằng Trivy. Lỗ hổng HIGH/CRITICAL đã có bản vá sẽ làm CI đỏ.
+- **Smoke test + quét bảo mật:** build image, chạy cả stack với AI mock (không cần API key), kiểm tra Prometheus và Grafana, rồi quét bằng Trivy. Lỗ hổng HIGH/CRITICAL đã có bản vá sẽ làm CI đỏ.
 - **CI passed:** check tổng hợp, dùng cho branch protection.
 
 Merge vào `main` thì CI chạy hết rồi push image (amd64 + arm64) lên `ghcr.io/phamquanganh31101998/liny-fashionista-{api,worker,web}`, tag `sha-<commit>` và `main`.
@@ -112,6 +127,7 @@ Trước khi push: `make check` (lint + test), `make smoke` (kiểm tra stack đ
 | `api/` | REST API (Python, FastAPI) |
 | `worker/` | Xử lý ảnh và gọi AI (Python, Celery) |
 | `web/` | App cho iPhone, dạng PWA (React, Vite), nginx phục vụ file tĩnh và chuyển `/api` sang API |
+| `monitoring/` | Cấu hình Prometheus, cảnh báo, dashboard Grafana |
 | `scripts/` | Script dùng chung cho máy dev và CI |
 | `infra/` | Cấu hình chạy trên server, làm ở Phase 2 |
 | `docs/` | [Kiến trúc](docs/architecture.md) |

@@ -20,6 +20,7 @@ class Settings(BaseSettings):
     weather_place: str = "Hà Nội"
     weather_latitude: float = 21.03
     weather_longitude: float = 105.85
+    metrics_port: int = 9000  # chỉ cho Prometheus, không mở ra ngoài
 
 
 @lru_cache

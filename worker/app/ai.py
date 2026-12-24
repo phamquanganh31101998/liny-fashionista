@@ -19,6 +19,7 @@ from pydantic import BaseModel, ValidationError
 
 from app import db
 from app.config import get_settings
+from app.metrics import AI_DURATION
 
 MODEL = "gpt-6-luna"
 # USD cho 1 triệu token, xem ngày 2026-12-24: https://developers.openai.com/api/docs/pricing
@@ -72,7 +73,9 @@ def run[T: BaseModel](
     started = time.monotonic()
 
     def record(**details: Any) -> None:
-        duration_ms = round((time.monotonic() - started) * 1000)
+        seconds = time.monotonic() - started
+        AI_DURATION.labels(purpose).observe(seconds)
+        duration_ms = round(seconds * 1000)
         db.record_ai_call(item_id, purpose, model, duration_ms, **details)
 
     try:

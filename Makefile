@@ -2,10 +2,10 @@
 COMPOSE := docker compose
 TEST_DB := postgresql+psycopg://test:test@localhost:5433/fashionista_test
 
-.PHONY: help env up down logs ps phone smoke try-photos check check-api check-worker check-web test-db migration user users reclassify psql clean
+.PHONY: help env up monitoring check-monitoring down logs ps phone smoke try-photos check check-api check-worker check-web test-db migration user users reclassify psql clean
 
 help: ## Liệt kê các lệnh
-	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
 
 env: ## Tạo file .env (nếu chưa có)
 	@test -f .env || (cp .env.example .env && echo "Đã tạo .env")
@@ -13,8 +13,15 @@ env: ## Tạo file .env (nếu chưa có)
 up: env ## Build và chạy toàn bộ stack
 	$(COMPOSE) up -d --build --wait
 
+monitoring: env ## Bật thêm Prometheus và Grafana (theo dõi lỗi, tốc độ, chi phí AI)
+	$(COMPOSE) --profile monitoring up -d --build --wait
+	@echo "Grafana: http://$$($(COMPOSE) port grafana 3000)"
+
+check-monitoring: ## Test cảnh báo, rồi kiểm tra Prometheus và Grafana đang chạy
+	./scripts/check-monitoring.sh
+
 down: ## Dừng stack (giữ dữ liệu)
-	$(COMPOSE) --profile test down
+	$(COMPOSE) --profile "*" down
 
 logs: ## Xem log (vd: make logs s=worker)
 	$(COMPOSE) logs -f $(s)
@@ -64,4 +71,4 @@ psql: ## Mở psql vào database
 	$(COMPOSE) exec postgres sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
 
 clean: ## Dừng stack và XOÁ toàn bộ dữ liệu (volumes)
-	$(COMPOSE) --profile test down -v --remove-orphans
+	$(COMPOSE) --profile "*" down -v --remove-orphans
