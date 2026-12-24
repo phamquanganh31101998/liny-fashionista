@@ -1,0 +1,219 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+# Quyền tối thiểu cho GITHUB_TOKEN. Job nào cần hơn thì tự khai báo.
+permissions:
+  contents: read
+
+# Push thêm commit vào PR thì huỷ lượt chạy cũ. Trên main thì không huỷ, để commit nào cũng có image.
+concurrency:
+  group: ci-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+# Action ghim theo SHA: tag có thể bị trỏ sang code khác, SHA thì không. Dependabot lo việc cập nhật.
+jobs:
+  changes:
+    name: Tìm phần thay đổi
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      python: ${{ steps.diff.outputs.python }}
+      web: ${{ steps.diff.outputs.web }}
+      stack: ${{ steps.diff.outputs.stack }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2 # PR được checkout ở merge commit, nên HEAD^1 chính là main
+          persist-credentials: false
+      - id: diff
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          # Trên main luôn chạy hết, vì mỗi commit phải có đủ 3 image để deploy.
+          if [ "$EVENT" = pull_request ]; then git diff --name-only HEAD^1 HEAD > files.txt; else echo ALL > files.txt; fi
+          cat files.txt
+          changed() { grep -qE "^(ALL$|\.github/workflows/|$1)" files.txt; }
+          python=()
+          if changed 'api/'; then python+=(api); fi
+          if changed 'worker/'; then python+=(worker); fi
+          if changed 'web/'; then web=true; else web=false; fi
+          if changed 'api/|worker/|web/|scripts/|compose\.yml|\.env\.example'; then stack=true; else stack=false; fi
+          {
+            echo "python=$(jq -cn '$ARGS.positional' --args "${python[@]}")"
+            echo "web=$web"
+            echo "stack=$stack"
+          } | tee -a "$GITHUB_OUTPUT"
+
+  python:
+    name: Lint + test ${{ matrix.service }}
+    needs: changes
+    if: needs.changes.outputs.python != '[]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        service: ${{ fromJSON(needs.changes.outputs.python) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.service }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.12.x"
+          enable-cache: true
+          cache-dependency-glob: ${{ matrix.service }}/uv.lock
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run pytest
+
+  web:
+    name: Lint + build web
+    needs: changes
+    if: needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm run build
+
+  # Build image, chạy cả stack với AI mock (không cần API key), rồi quét lỗ hổng trên chính các image đó.
+  stack:
+    name: Smoke test + quét bảo mật
+    needs: changes
+    if: needs.changes.outputs.stack == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      AI_PROVIDER: mock
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: shellcheck scripts/*.sh
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Build image
+        uses: docker/bake-action@59cb1203cd42bcefd40a1b6d73b589e48c86040e # v7.5.0
+        with:
+          source: .
+          files: compose.yml
+          load: true
+          # Stage runtime luôn build lại, để lấy bản vá mới của hệ điều hành.
+          set: |
+            *.no-cache-filter=runtime
+            api.cache-from=type=gha,scope=api
+            api.cache-to=type=gha,scope=api,mode=max
+            worker.cache-from=type=gha,scope=worker
+            worker.cache-to=type=gha,scope=worker,mode=max
+            web.cache-from=type=gha,scope=web
+            web.cache-to=type=gha,scope=web,mode=max
+      - name: Chạy stack
+        run: docker compose up -d --no-build --wait --wait-timeout 180
+      - name: Smoke test
+        run: ./scripts/smoke.sh
+      - name: Log các container
+        if: failure()
+        run: docker compose ps -a; docker compose logs --no-color --tail=200
+
+      # Chỉ báo lỗi với lỗ hổng nặng đã có bản vá, tức là thứ mình sửa được bằng cách nâng phiên bản.
+      - name: Quét image api
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: liny-fashionista-api:local
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Quét image worker
+        if: success() || failure()
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: liny-fashionista-worker:local
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Quét image web
+        if: success() || failure()
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: liny-fashionista-web:local
+          severity: CRITICAL,HIGH
+          ignore-unfixed: true
+          exit-code: "1"
+
+  # Check duy nhất cần bắt buộc trong branch protection: job bị bỏ qua vì không có thay đổi vẫn tính là đạt.
+  passed:
+    name: CI passed
+    needs: [changes, python, web, stack]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - env:
+          FAILED: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: test "$FAILED" = false
+
+  # Chỉ trên main, sau khi mọi thứ đã đạt.
+  publish:
+    name: Push image ${{ matrix.service }}
+    needs: passed
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && needs.passed.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        service: [api, worker, web]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Giả lập ARM để build image cho server arm64 trên runner amd64.
+      - uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: arm64
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: ${{ matrix.service }}
+          platforms: linux/amd64,linux/arm64
+          push: true
+          no-cache-filters: runtime
+          # Deploy bằng tag SHA (không đổi nội dung); tag main chỉ để tiện kéo bản mới nhất.
+          tags: |
+            ghcr.io/${{ github.repository }}-${{ matrix.service }}:sha-${{ github.sha }}
+            ghcr.io/${{ github.repository }}-${{ matrix.service }}:main
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: |
+            type=gha,scope=${{ matrix.service }}
+            type=gha,scope=${{ matrix.service }}-multi
+          cache-to: type=gha,scope=${{ matrix.service }}-multi,mode=max

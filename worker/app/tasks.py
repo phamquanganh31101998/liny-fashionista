@@ -7,6 +7,6 @@ log = get_task_logger(__name__)
 
 @app.task(name="ping")
 def ping() -> str:
-    """Kiểm tra đường đi Redis → worker (`make ping`). Task xử lý ảnh sẽ thêm ở đây."""
+    """Kiểm tra đường đi Redis → worker (`make smoke`). Task xử lý ảnh sẽ thêm ở đây."""
     log.info("pong")
     return "pong"

@@ -19,6 +19,18 @@ Các lệnh khác: `make help`. `make check` cần thêm [uv](https://docs.astra
 
 Mặc định `AI_PROVIDER=mock`, không tốn tiền. Muốn gọi OpenAI thật thì sửa trong `.env`.
 
+## CI
+
+Mỗi PR chạy [ci.yml](.github/workflows/ci.yml), chỉ phần có thay đổi:
+
+- **Lint + test** từng service.
+- **Smoke test + quét bảo mật:** build image, chạy cả stack với AI mock (không cần API key), rồi quét bằng Trivy. Lỗ hổng HIGH/CRITICAL đã có bản vá sẽ làm CI đỏ.
+- **CI passed:** check tổng hợp, dùng cho branch protection.
+
+Merge vào `main` thì CI chạy hết rồi push image (amd64 + arm64) lên `ghcr.io/phamquanganh31101998/liny-fashionista-{api,worker,web}`, tag `sha-<commit>` và `main`.
+
+Trước khi push: `make check` (lint + test), `make smoke` (kiểm tra stack đang chạy).
+
 ## Cấu trúc repo
 
 | Thư mục | Nội dung |
@@ -26,6 +38,7 @@ Mặc định `AI_PROVIDER=mock`, không tốn tiền. Muốn gọi OpenAI thậ
 | `api/` | REST API (Python, FastAPI) |
 | `worker/` | Xử lý ảnh và gọi AI (Python, Celery) |
 | `web/` | Web app (React, Vite), nginx phục vụ file tĩnh và chuyển `/api` sang API |
+| `scripts/` | Script dùng chung cho máy dev và CI |
 | `infra/` | Cấu hình chạy trên server, làm ở Phase 2 |
 | `docs/` | [Kiến trúc](docs/architecture.md) |
 

@@ -1,7 +1,7 @@
 .DEFAULT_GOAL := help
 COMPOSE := docker compose
 
-.PHONY: help env up down logs ps phone ping check check-api check-worker check-web psql clean
+.PHONY: help env up down logs ps phone smoke check check-api check-worker check-web psql clean
 
 help: ## Liệt kê các lệnh
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -24,9 +24,8 @@ ps: ## Trạng thái các container
 phone: ## In địa chỉ mở app trên điện thoại (chung Wi-Fi)
 	@echo "http://$$(ipconfig getifaddr en0 || ipconfig getifaddr en1):$$($(COMPOSE) port web 8080 | cut -d: -f2)"
 
-ping: ## Gửi một job thử qua Redis tới worker
-	$(COMPOSE) exec worker celery -A app.celery_app call ping
-	@sleep 2; $(COMPOSE) logs --tail 5 worker
+smoke: ## Kiểm tra stack đang chạy: web, api, worker
+	./scripts/smoke.sh
 
 check: ## Lint + test cả ba service, chạy song song (trước khi push)
 	@$(MAKE) -j3 check-api check-worker check-web

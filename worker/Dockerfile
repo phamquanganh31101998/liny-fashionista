@@ -17,8 +17,10 @@ RUN --mount=type=cache,target=/root/.cache/uv \
 
 # --- Stage 2: image chạy thật, không có uv và cache, không chạy bằng root ---
 FROM python:${PYTHON_VERSION}-slim AS runtime
+# Bỏ pip: app không dùng, mà thư viện đóng kèm trong pip hay có lỗ hổng.
 RUN groupadd --system --gid 10001 app \
- && useradd --system --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app
+ && useradd --system --uid 10001 --gid app --no-create-home --shell /usr/sbin/nologin app \
+ && pip uninstall --yes --quiet --root-user-action=ignore pip
 ENV PATH=/app/.venv/bin:$PATH \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1
