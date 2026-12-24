@@ -66,3 +66,16 @@ created=$(api --json '{"wish":"smoke"}' "$web/api/suggestions")
 suggestion=$(sed -E 's/^\{"id":"([^"]+)".*/\1/' <<<"$created")
 wait_ready suggestions/latest
 echo "OK  suggestion"
+
+# Đánh dấu rồi bỏ đánh dấu, để không để lại gì trong lịch sử mặc và gu.
+mark() { api -X PUT --json "{\"item_ids\":[\"$item\"],\"$2\":$3}" "$web/api/outfits/$1"; }
+mark worn worn true
+mark rating liked true
+latest=$(api "$web/api/suggestions/latest")
+mark worn worn false
+mark rating liked null
+if ! grep -qF '"worn":true,"liked":true' <<<"$latest"; then
+  echo "LỖI: không lưu được đã mặc và thích: $latest" >&2
+  exit 1
+fi
+echo "OK  worn, liked"

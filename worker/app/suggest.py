@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app import ai
 from app.classify import Category
+from app.db import History
 
 log = get_task_logger(__name__)
 
@@ -17,6 +18,7 @@ TOPS = {Category.T_SHIRT, Category.LONG_SLEEVE, Category.SWEATER}
 BOTTOMS = {Category.TROUSERS, Category.JEANS, Category.SKIRT}
 
 MAX_OUTFITS = 4
+MAX_RATED = 15  # số bộ thích, không thích gần nhất cho AI xem
 WEEKDAYS = ["Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy", "Chủ Nhật"]
 
 INSTRUCTIONS = """\
@@ -34,6 +36,11 @@ Chọn 3 đến 4 bộ khác nhau rõ rệt. Tủ ít đồ thì ít bộ hơn c
 - Có khả năng mưa từ 50% thì ưu tiên món có `di_mua` là true, nhất là giày và áo khoác ngoài.
 - formality 1 ở nhà đến 5 trang trọng: các món trong một bộ nên gần mức nhau và hợp dịp.
 - Tránh các bộ trong `da_goi_y` nếu còn cách phối khác hợp lý.
+- `vua_mac` là các bộ đã mặc trong tuần qua, `ngay_truoc` là mấy ngày trước (0 là hôm nay). Không
+  gợi ý lại các bộ này. Áo mặc trong và váy liền đã mặc trong 2 ngày qua thì nên nghỉ; quần, áo
+  khoác, giày, túi mặc lại được.
+- `thich` và `khong_thich` cho biết gu: phối theo kiểu các bộ đã thích nhưng đừng chép lại y nguyên,
+  không gợi ý bộ đã không thích.
 - `thoi_tiet` là null nghĩa là không có dữ liệu: đừng nói gì về thời tiết.
 
 title: tên bộ, 2 đến 5 từ, vd "Dạo phố ngày se lạnh".
@@ -91,17 +98,42 @@ def usable(answer: Outfits, items: list[dict[str, Any]]) -> list[dict[str, Any]]
     return good
 
 
-def describe(request: dict[str, Any], items: list[dict[str, Any]], recent: list[list[str]]) -> str:
+def core(ids: list[str], items: list[dict[str, Any]]) -> frozenset[str]:
+    """Các món chính của bộ. Chỉ đổi giày hay túi thì vẫn là bộ cũ."""
+    main = {i["id"] for i in items if i["category"] in TOPS | BOTTOMS | {Category.DRESS}}
+    return frozenset(ids) & main
+
+
+def prefer_fresh(
+    outfits: list[dict[str, Any]], items: list[dict[str, Any]], history: History
+) -> list[dict[str, Any]]:
+    """Bỏ bộ vừa mặc trong tuần và bộ không thích, trừ khi không còn bộ nào khác."""
+    stale = {core(ids, items) for ids in [ids for _, ids in history.worn] + history.disliked}
+    return [o for o in outfits if core(o["item_ids"], items) not in stale] or outfits
+
+
+def describe(request: dict[str, Any], items: list[dict[str, Any]], history: History) -> str:
     """Số thứ tự thay cho id: ngắn hơn, và AI khó chép sai hơn."""
     number = {item["id"]: n for n, item in enumerate(items, 1)}
     day = request["day"]
+
+    def numbers(ids: list[str]) -> list[int]:
+        return [number[i] for i in ids if i in number]
+
+    def complete(outfits: list[list[str]]) -> list[list[int]]:
+        """Bộ có món đã bị xoá thì không còn nói lên điều gì về gu."""
+        return [numbers(ids) for ids in outfits if number.keys() >= set(ids)][:MAX_RATED]
+
     return json.dumps(
         {
             "ngay": f"{WEEKDAYS[day.weekday()]}, {day:%d/%m/%Y}",
             "dip": request["holiday"],
             "thoi_tiet": request["weather"],
             "mong_muon": request["wish"] or None,
-            "da_goi_y": [[number[i] for i in ids if i in number] for ids in recent],
+            "da_goi_y": complete(history.suggested),
+            "vua_mac": [{"ngay_truoc": ago, "do": numbers(ids)} for ago, ids in history.worn],
+            "thich": complete(history.liked),
+            "khong_thich": complete(history.disliked),
             "tu_do": [
                 {
                     "so": number[item["id"]],
@@ -141,12 +173,12 @@ def mock_suggest(items: list[dict[str, Any]]) -> Outfits:
 
 
 def suggest(
-    request: dict[str, Any], items: list[dict[str, Any]], recent: list[list[str]]
+    request: dict[str, Any], items: list[dict[str, Any]], history: History
 ) -> list[dict[str, Any]]:
     # Món đồ có thể vừa bị xoá sau khi api kiểm tra: đừng tốn tiền hỏi khi không ghép được.
     if not can_dress({item["category"] for item in items}):
         raise NoOutfits("Tủ chưa đủ đồ để phối, thêm áo, quần hoặc váy nhé")
-    text = describe(request, items, recent)
+    text = describe(request, items, history)
     for _ in range(2):
         answer = ai.run(
             "suggest",
@@ -163,5 +195,5 @@ def suggest(
         if len(good) < len(answer.outfits):
             log.warning("AI chọn sai %d bộ", len(answer.outfits) - len(good))
         if good:
-            return good
+            return prefer_fresh(good, items, history)
     raise NoOutfits("Chưa ghép được bộ nào hợp lý, thử lại nhé")

@@ -2,7 +2,7 @@
 
 Pet project để **học DevOps và AI**: chụp ảnh quần áo → tách nền → AI phân loại → mỗi ngày gợi ý 3–4 bộ đồ theo thời tiết và mong muốn.
 
-Hiện đã chụp đồ, tách nền, phân loại, sửa được tủ đồ, và gợi ý bộ đồ theo thời tiết Hà Nội với mong muốn trong ngày. AI là OpenAI hoặc bản giả (mock).
+Hiện đã chụp đồ, tách nền, phân loại, sửa được tủ đồ, và gợi ý bộ đồ theo thời tiết Hà Nội, mong muốn trong ngày, lịch sử mặc và gu. AI là OpenAI hoặc bản giả (mock).
 
 ## Chạy local
 
@@ -66,6 +66,8 @@ Gọi qua <http://localhost:8090/api>, thử nhanh bằng [Swagger](http://local
 | `GET` | `/today` | Ngày, dịp lễ và thời tiết. `weather` là `null` nếu không lấy được |
 | `POST` | `/suggestions` | `{"wish"}` → `202`, worker chọn đồ. Tủ chưa đủ một bộ thì trả `409` |
 | `GET` | `/suggestions/latest` | Lần gợi ý mới nhất của hôm nay, hoặc `null` |
+| `PUT` | `/outfits/worn` | `{"item_ids", "worn"}`: hôm nay có mặc bộ này không |
+| `PUT` | `/outfits/rating` | `{"item_ids", "liked"}`: `true`, `false`, hoặc `null` để bỏ đánh giá |
 | `DELETE` | `/suggestions/{id}` | Xoá một lần gợi ý |
 | `PATCH` | `/items/{id}` | Sửa thông tin AI đoán sai. Chỉ sửa được khi `ready`, còn lại trả `409` |
 | `DELETE` | `/items/{id}` | Xoá món đồ và ảnh |

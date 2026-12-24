@@ -11,6 +11,7 @@ from app.auth import router as auth_router
 from app.clients import ensure_bucket, get_engine, get_redis, get_s3
 from app.config import get_settings
 from app.items import router as items_router
+from app.outfits import router as outfits_router
 from app.suggestions import router as suggestions_router
 from app.today import router as today_router
 
@@ -26,7 +27,7 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Liny Fashionista API", version="0.1.0", lifespan=lifespan)
 app.include_router(auth_router)
-for router in (items_router, today_router, suggestions_router):
+for router in (items_router, today_router, suggestions_router, outfits_router):
     app.include_router(router, dependencies=[Depends(require_user)])
 
 

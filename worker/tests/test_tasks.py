@@ -157,7 +157,7 @@ def suggestion(monkeypatch: pytest.MonkeyPatch) -> dict:
     saved: dict = {}
     monkeypatch.setattr(db, "load_suggestion", lambda _: {"day": None})
     monkeypatch.setattr(db, "ready_items", list)
-    monkeypatch.setattr(db, "recent_outfits", lambda _: [])
+    monkeypatch.setattr(db, "load_history", lambda _: None)
     monkeypatch.setattr(db, "finish_suggestion", lambda _, outfits: saved.update(outfits=outfits))
     monkeypatch.setattr(db, "fail_suggestion", lambda _, message: saved.update(error=message))
     monkeypatch.setattr(tasks.suggest_outfits, "retry", lambda **_: Retry())

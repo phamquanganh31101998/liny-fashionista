@@ -7,7 +7,15 @@ from sqlalchemy import select
 
 from app import queue
 from app.db import Db
-from app.models import Category, Item, ItemStatus, Suggestion, SuggestionStatus
+from app.models import (
+    Category,
+    Item,
+    ItemStatus,
+    OutfitRating,
+    Suggestion,
+    SuggestionStatus,
+    WearLog,
+)
 from app.schemas import SuggestionIn, SuggestionOut
 from app.today import get_weather, holiday_name, today
 
@@ -69,6 +77,13 @@ def read_latest(db: Db) -> SuggestionOut | None:
     if suggestion is None:
         return None
     out = SuggestionOut.model_validate(suggestion)
+    keys = [tuple(sorted(outfit.item_ids)) for outfit in out.outfits]
+    worn = set(db.scalars(select(WearLog.item_ids).where(WearLog.day == today())))
+    rated = select(OutfitRating.item_ids, OutfitRating.liked)
+    rows = db.execute(rated.where(OutfitRating.item_ids.in_(keys)))
+    ratings = {row.item_ids: row.liked for row in rows}
+    for outfit, key in zip(out.outfits, keys, strict=True):
+        outfit.worn, outfit.liked = key in worn, ratings.get(key)
     if (
         out.status == SuggestionStatus.PENDING
         and datetime.now(UTC) - out.created_at > GIVE_UP_AFTER

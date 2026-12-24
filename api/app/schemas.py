@@ -2,7 +2,14 @@ import uuid
 from datetime import date, datetime
 from typing import Annotated, Self
 
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    model_validator,
+)
 
 from app.models import Category, ItemStatus, SuggestionStatus
 
@@ -75,6 +82,36 @@ class Outfit(BaseModel):
     title: str
     reason: str
     item_ids: list[uuid.UUID]
+    worn: bool = False  # trong ngày của lần gợi ý
+    liked: bool | None = None
+
+
+def sort_ids(ids: list[uuid.UUID]) -> list[uuid.UUID]:
+    if len(set(ids)) != len(ids):
+        raise ValueError("Có món bị lặp")
+    return sorted(ids)
+
+
+# Đã sắp xếp, đúng dạng lưu trong wear_logs và outfit_ratings.
+OutfitItems = Annotated[
+    list[uuid.UUID], Field(min_length=1, max_length=8), AfterValidator(sort_ids)
+]
+
+
+class WornIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    item_ids: OutfitItems
+    worn: bool
+
+
+class RatingIn(BaseModel):
+    """`liked` là null để bỏ đánh giá."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    item_ids: OutfitItems
+    liked: bool | None
 
 
 class SuggestionOut(BaseModel):

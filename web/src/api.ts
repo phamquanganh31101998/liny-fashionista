@@ -29,7 +29,7 @@ export type Today = {
   } | null;
 };
 
-export type Outfit = { title: string; reason: string; item_ids: string[] };
+export type Outfit = { title: string; reason: string; item_ids: string[]; worn: boolean; liked: boolean | null };
 
 export type Suggestion = {
   id: string;
@@ -111,6 +111,24 @@ export async function askSuggestion(wish: string): Promise<Suggestion> {
     body: JSON.stringify({ wish }),
   });
   return response.json();
+}
+
+/** Đánh dấu hôm nay có mặc bộ này, hoặc bỏ đánh dấu. */
+export async function setWorn(outfit: Outfit, worn: boolean): Promise<void> {
+  await putOutfit("worn", { item_ids: outfit.item_ids, worn });
+}
+
+/** null là bỏ đánh giá. */
+export async function setLiked(outfit: Outfit, liked: boolean | null): Promise<void> {
+  await putOutfit("rating", { item_ids: outfit.item_ids, liked });
+}
+
+async function putOutfit(path: string, body: object): Promise<void> {
+  await request(`/outfits/${path}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
 }
 
 export function imageUrl(item: Item): string {

@@ -16,6 +16,7 @@ from sqlalchemy import (
     Numeric,
     SmallInteger,
     Text,
+    Uuid,
     func,
     text,
 )
@@ -160,6 +161,31 @@ class Suggestion(Base):
     # [{"title", "reason", "item_ids"}]. Món đồ có thể đã bị xoá sau đó.
     outfits: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, server_default=text("'[]'"))
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+# Các món của một bộ, luôn sắp xếp để cùng một bộ thì giống hệt nhau.
+# as_tuple: SQLAlchemy cần khoá chính băm được, mà list thì không.
+ITEM_IDS = ARRAY(Uuid, as_tuple=True)
+
+
+class WearLog(Base):
+    """Bộ đồ đã mặc trong một ngày. Món bị xoá khỏi tủ thì lịch sử vẫn còn."""
+
+    __tablename__ = "wear_logs"
+
+    day: Mapped[date] = mapped_column(primary_key=True)  # theo giờ Việt Nam
+    item_ids: Mapped[tuple[uuid.UUID, ...]] = mapped_column(ITEM_IDS, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class OutfitRating(Base):
+    """Thích hay không thích một bộ đồ. Không có dòng nào nghĩa là chưa đánh giá."""
+
+    __tablename__ = "outfit_ratings"
+
+    item_ids: Mapped[tuple[uuid.UUID, ...]] = mapped_column(ITEM_IDS, primary_key=True)
+    liked: Mapped[bool]
+    updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 
 
 class AiCall(Base):

@@ -143,15 +143,36 @@ def ready_items() -> list[dict[str, Any]]:
         )
 
 
-def recent_outfits(day: date) -> list[list[str]]:
-    """Các bộ đã gợi ý trong ngày, để lần hỏi sau ra bộ khác. Mỗi bộ là danh sách id."""
+class History(NamedTuple):
+    """Mỗi bộ là danh sách id. Có thể có món đã bị xoá khỏi tủ."""
+
+    suggested: list[list[str]]  # đã gợi ý trong ngày, để lần hỏi sau ra bộ khác
+    worn: list[tuple[int, list[str]]]  # (mấy ngày trước, bộ) trong một tuần qua
+    liked: list[list[str]]
+    disliked: list[list[str]]
+
+
+def load_history(day: date) -> History:
     with connect() as conn:
-        rows = conn.execute(
+        suggested = conn.execute(
             "SELECT outfits FROM suggestions WHERE day = %s AND status = 'ready'"
             " ORDER BY created_at DESC LIMIT 3",
             (day,),
         ).fetchall()
-    return [outfit["item_ids"] for (outfits,) in rows for outfit in outfits]
+        worn = conn.execute(
+            "SELECT %(day)s::date - day, item_ids::text[] FROM wear_logs"
+            " WHERE day BETWEEN %(day)s::date - 7 AND %(day)s::date ORDER BY day DESC",
+            {"day": day},
+        ).fetchall()
+        ratings = conn.execute(
+            "SELECT liked, item_ids::text[] FROM outfit_ratings ORDER BY updated_at DESC"
+        ).fetchall()
+    return History(
+        suggested=[outfit["item_ids"] for (outfits,) in suggested for outfit in outfits],
+        worn=worn,
+        liked=[ids for liked, ids in ratings if liked],
+        disliked=[ids for liked, ids in ratings if not liked],
+    )
 
 
 def finish_suggestion(suggestion_id: str, outfits: list[dict[str, Any]]) -> None:
