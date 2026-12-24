@@ -6,6 +6,8 @@ cd "$(dirname "$0")/.."
 web="http://$(docker compose port web 8080 | sed 's/0\.0\.0\.0/localhost/')"
 
 grep -q '<div id="root">' <<<"$(curl -fsS --max-time 10 "$web/")"
+# Thiếu file thì nginx trả index.html với mã 200, nên phải xem nội dung.
+grep -q '"display": "standalone"' <<<"$(curl -fsS --max-time 10 "$web/manifest.json")"
 echo "OK  web"
 
 curl -fsS --max-time 15 "$web/api/readyz"
