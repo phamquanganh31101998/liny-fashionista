@@ -12,6 +12,14 @@ Cần Docker và `make`.
 make up
 ```
 
+Tạo tài khoản cho từng người (lệnh sẽ hỏi mật khẩu, ít nhất 10 ký tự):
+
+```bash
+make user u=linh
+```
+
+Không có trang đăng ký. Chạy lại lệnh này để đổi mật khẩu, mọi thiết bị của tài khoản đó sẽ bị đăng xuất. Xem danh sách: `make users`.
+
 - App: <http://localhost:8090> (trên điện thoại chung Wi-Fi: `make phone`)
 - API: <http://localhost:8000/healthz>, Swagger: <http://localhost:8090/api/docs>
 
@@ -25,15 +33,18 @@ App là PWA: một trang web cài được ra màn hình chính, không qua App 
 
 1. Chạy `make phone` để lấy địa chỉ, mở bằng **Safari** trên iPhone chung Wi-Fi.
 2. Bấm **Chia sẻ → Thêm vào MH chính**.
+3. Mở app từ icon rồi đăng nhập. Mỗi lần đăng nhập giữ được 90 ngày.
 
 Trước Phase 2, app chỉ dùng được ở nhà khi máy tính đang bật. Địa chỉ sẽ đổi khi lên server, lúc đó phải thêm lại vào màn hình chính.
 
 ## API
 
-Gọi qua <http://localhost:8090/api>, thử nhanh bằng [Swagger](http://localhost:8090/api/docs). **Chưa có đăng nhập:** ai chung Wi-Fi cũng gọi được, nên chưa mở ra Internet trước Phase 2.
+Gọi qua <http://localhost:8090/api>, thử nhanh bằng [Swagger](http://localhost:8090/api/docs). Mọi đường dẫn `/items` đều cần đăng nhập, không thì trả `401`.
 
 | Method | Path | Mô tả |
 |---|---|---|
+| `POST` | `/auth/login` | `{"username", "password"}` → cookie `session`. Sai 10 lần thì khoá tên đó 15 phút |
+| `POST` | `/auth/logout` | Xoá phiên đang dùng |
 | `POST` | `/items` | Field `image` (JPEG, PNG, WebP, HEIC, tối đa 10MB) → `202`, món đồ ở trạng thái `pending` |
 | `GET` | `/items` | Cả tủ, mới nhất trước. Lọc: `?category=puffer` |
 | `GET` | `/items/{id}` | Một món đồ |
@@ -42,8 +53,10 @@ Gọi qua <http://localhost:8090/api>, thử nhanh bằng [Swagger](http://local
 | `PATCH` | `/items/{id}` | Sửa thông tin AI đoán sai. Chỉ sửa được khi `ready`, còn lại trả `409` |
 | `DELETE` | `/items/{id}` | Xoá món đồ và ảnh |
 
+Với `curl`, đăng nhập trước bằng `-c cookies.txt` rồi gửi kèm `-b cookies.txt`:
+
 ```bash
-curl -F "image=@samples/private/ao.heic" http://localhost:8090/api/items
+curl -b cookies.txt -F "image=@samples/private/ao.heic" http://localhost:8090/api/items
 ```
 
 Xem chất lượng tách nền trên ảnh thật: chép ảnh vào `samples/private/` rồi chạy `make try-photos`, kết quả nằm ở `samples/private/out/`.

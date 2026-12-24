@@ -15,6 +15,7 @@
 Định nghĩa ở [api/app/models.py](../api/app/models.py), migration ở `api/migrations/`. `make up` tự chạy migration trước khi bật API.
 
 - **`items`**: món đồ. Trạng thái `pending → processing → ready`, hoặc `failed`. Database không cho món đồ thành `ready` khi còn thiếu ảnh tách nền, loại, độ ấm, độ trang trọng hoặc thông tin đi mưa.
+- **`users`**, **`login_sessions`**: người đăng nhập được và các thiết bị đang đăng nhập. Mọi tài khoản dùng chung một tủ đồ.
 - **`ai_calls`**: mỗi lần gọi AI một dòng, để theo dõi token và chi phí. Xoá món đồ thì chi phí vẫn còn.
 
 Loại và trạng thái lưu bằng `text` kèm `CHECK`, không dùng `ENUM` của Postgres, vì bớt một giá trị trong `ENUM` rất phiền.
@@ -23,6 +24,10 @@ Bảng bộ đồ và lịch sử mặc sẽ thêm ở Phase 3, khi đã rõ cá
 
 ## Quyết định
 
+- **Đăng nhập bằng phiên lưu trong Postgres**, không dùng JWT: xoá một dòng là đăng xuất được thiết bị đó ngay. Database chỉ giữ hash của mã phiên, mật khẩu băm bằng Argon2.
+- **Cookie `HttpOnly`, `SameSite=Lax`, `Secure`.** `compose.yml` tắt `Secure` vì local chạy HTTP; lên server phải để mặc định.
+- **Giới hạn 10 lần thử mỗi 15 phút theo tên đăng nhập**, đếm trong Redis. Người biết tên có thể cố tình làm khoá tạm việc đăng nhập, nhưng thiết bị đã đăng nhập vẫn dùng bình thường. Redis hỏng thì không cho đăng nhập.
+- **Ảnh đi qua API nên cũng cần đăng nhập**, không cần link có hạn.
 - **App là PWA, không phải app native.** Không tốn 99 USD/năm cho Apple và deploy server là có bản mới. Đổi lại, phải tự thêm vào màn hình chính và không làm được widget.
 - **Chưa có service worker.** iPhone không cần nó để cài app, mà trình duyệt chỉ cho chạy qua HTTPS. Khi cần thông báo buổi sáng (sau Phase 2) mới thêm.
 - **App hỏi lại danh sách mỗi 2 giây** khi còn món đang xử lý, xong thì dừng. Với hai người dùng thì chưa cần WebSocket.

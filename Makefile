@@ -2,7 +2,7 @@
 COMPOSE := docker compose
 TEST_DB := postgresql+psycopg://test:test@localhost:5433/fashionista_test
 
-.PHONY: help env up down logs ps phone smoke try-photos check check-api check-worker check-web test-db migration psql clean
+.PHONY: help env up down logs ps phone smoke try-photos check check-api check-worker check-web test-db migration user users psql clean
 
 help: ## Liệt kê các lệnh
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-10s\033[0m %s\n", $$1, $$2}'
@@ -49,6 +49,13 @@ migration: test-db ## Tạo migration từ thay đổi trong models.py (vd: make
 	@test -n "$(m)" || (echo 'Thiếu mô tả: make migration m="add outfits"' >&2; exit 1)
 	cd api && export DATABASE_URL=$(TEST_DB) && uv run alembic downgrade base && uv run alembic upgrade head \
 	  && uv run alembic revision --autogenerate -m "$(m)" && uv run ruff format migrations
+
+user: ## Tạo tài khoản hoặc đổi mật khẩu (vd: make user u=linh)
+	@test -n "$(u)" || (echo 'Thiếu tên: make user u=linh' >&2; exit 1)
+	@$(COMPOSE) exec api python -m app.users set "$(u)"
+
+users: ## Liệt kê tài khoản
+	@$(COMPOSE) exec -T api python -m app.users list
 
 psql: ## Mở psql vào database
 	$(COMPOSE) exec postgres sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'

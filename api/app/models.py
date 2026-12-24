@@ -105,6 +105,30 @@ class Item(Base):
         return self.cutout_key is not None
 
 
+class User(Base):
+    """Người đăng nhập được. Mọi tài khoản dùng chung một tủ đồ."""
+
+    __tablename__ = "users"
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    username: Mapped[str] = mapped_column(Text, unique=True)  # luôn là chữ thường
+    password_hash: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class LoginSession(Base):
+    """Một thiết bị đang đăng nhập. Xoá dòng là thiết bị đó bị đăng xuất."""
+
+    __tablename__ = "login_sessions"
+
+    token_hash: Mapped[str] = mapped_column(Text, primary_key=True)
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
+    expires_at: Mapped[datetime]
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class AiCall(Base):
     """Mỗi lần gọi AI một dòng, kể cả lần lỗi, để biết tiền đi đâu."""
 

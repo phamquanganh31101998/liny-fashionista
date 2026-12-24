@@ -9,7 +9,9 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import queue, storage
-from app.items import MAX_UPLOAD_BYTES, get_db
+from app.auth import require_user
+from app.db import get_db
+from app.items import MAX_UPLOAD_BYTES
 from app.main import app
 from app.models import Category, Item, ItemStatus
 from tests.conftest import ready_item
@@ -38,6 +40,7 @@ def jobs(monkeypatch: pytest.MonkeyPatch) -> list[uuid.UUID]:
 @pytest.fixture
 def client(db: Session, files: dict, jobs: list) -> Iterator[TestClient]:
     app.dependency_overrides[get_db] = lambda: db
+    app.dependency_overrides[require_user] = lambda: None  # test_auth.py lo phần đăng nhập
     yield TestClient(app)
     app.dependency_overrides.clear()
 

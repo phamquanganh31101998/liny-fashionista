@@ -2,10 +2,12 @@ import logging
 from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Response, status
+from fastapi import Depends, FastAPI, Response, status
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import text
 
+from app.auth import require_user
+from app.auth import router as auth_router
 from app.clients import ensure_bucket, get_engine, get_redis, get_s3
 from app.config import get_settings
 from app.items import router as items_router
@@ -21,7 +23,8 @@ async def lifespan(_: FastAPI) -> AsyncIterator[None]:
 
 
 app = FastAPI(title="Liny Fashionista API", version="0.1.0", lifespan=lifespan)
-app.include_router(items_router)
+app.include_router(auth_router)
+app.include_router(items_router, dependencies=[Depends(require_user)])
 
 
 def check_database() -> None:
