@@ -7,4 +7,5 @@ def test_each_queue_only_gets_its_own_jobs() -> None:
         "images": ("images", "images"),
         "suggestions": ("suggestions", "suggestions"),
         "illustrations": ("illustrations", "illustrations"),
+        "feedback": ("feedback", "feedback"),
     }

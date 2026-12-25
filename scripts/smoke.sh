@@ -33,6 +33,11 @@ docker compose exec -T api python -m app.users set "$user" <<<"$password" >/dev/
 api -c "$jar" --json @- "$web/api/auth/login" <<<"{\"username\":\"$user\",\"password\":\"$password\"}"
 echo "OK  login"
 
+# Nội dung sai thì API từ chối, nên không tạo góp ý rác trên Trello thật.
+code=$(curl -sS --max-time 10 -b "$jar" -o /dev/null -w '%{http_code}' --json '{"kind":"bug","message":" "}' "$web/api/feedback")
+if [ "$code" != 422 ]; then echo "LỖI: góp ý rỗng mà /feedback trả $code" >&2; exit 1; fi
+echo "OK  feedback"
+
 # Ảnh áo đỏ vẽ sẵn, đi hết đường thật: nginx → API → storage, Redis → worker → model → storage.
 created=$(docker compose exec -T worker python -c '
 import sys

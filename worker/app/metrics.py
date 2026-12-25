@@ -61,7 +61,7 @@ def clear_old_files(**_: Any) -> None:
 @worker_process_init.connect
 def start_from_zero(**_: Any) -> None:
     """Có sẵn số 0, nếu không increase() bỏ sót job đầu tiên."""
-    for task in ("process_item", "suggest_outfits", "draw_outfit"):
+    for task in ("process_item", "suggest_outfits", "draw_outfit", "send_feedback"):
         for state in ("SUCCESS", "RETRY", "FAILURE"):
             TASK_DURATION.labels(task, state)
     for purpose in ("classify", "suggest", "draw"):

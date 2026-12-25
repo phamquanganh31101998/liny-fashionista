@@ -43,6 +43,17 @@ class IllustrationStatus(StrEnum):
     FAILED = "failed"
 
 
+class FeedbackKind(StrEnum):
+    BUG = "bug"
+    IDEA = "idea"
+
+
+class FeedbackStatus(StrEnum):
+    PENDING = "pending"  # đã lưu, chưa lên Trello
+    SENT = "sent"
+    FAILED = "failed"
+
+
 class CategoryKind(StrEnum):
     """Vai trò của một loại trong bộ đồ, theo thứ tự hiện trong app. Người dùng đặt tên loại tuỳ ý,
     còn phần gợi ý dựa vào vai trò để biết một bộ đã đủ món chưa."""
@@ -229,6 +240,28 @@ class Illustration(Base):
     error: Mapped[str | None] = mapped_column(Text)
     image_key: Mapped[str | None] = mapped_column(Text)
     is_mock: Mapped[bool] = mapped_column(server_default=text("false"))  # tranh giả, vẽ lại được
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
+class Feedback(Base):
+    """Góp ý gửi từ app. Lưu ở đây trước rồi worker mới đưa lên Trello, nên Trello hỏng cũng không
+    mất góp ý nào."""
+
+    __tablename__ = "feedback"
+    __table_args__ = (
+        CheckConstraint(one_of("kind", FeedbackKind), name="kind"),
+        CheckConstraint(one_of("status", FeedbackStatus), name="status"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    kind: Mapped[str] = mapped_column(Text)
+    message: Mapped[str] = mapped_column(Text)
+    username: Mapped[str] = mapped_column(Text)  # chép lại, để xoá tài khoản thì góp ý vẫn còn
+    status: Mapped[str] = mapped_column(Text, server_default=FeedbackStatus.PENDING.value)
+    error: Mapped[str | None] = mapped_column(Text)
+    card_url: Mapped[str | None] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(server_default=func.now())
 
 

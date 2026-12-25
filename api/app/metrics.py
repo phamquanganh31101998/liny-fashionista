@@ -15,7 +15,7 @@ from sqlalchemy import Connection, text
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from app.clients import get_engine, get_redis
-from app.models import IllustrationStatus, ItemStatus, SuggestionStatus
+from app.models import FeedbackStatus, IllustrationStatus, ItemStatus, SuggestionStatus
 
 log = logging.getLogger(__name__)
 
@@ -25,7 +25,7 @@ HTTP_DURATION = Histogram(
     ["method", "route", "status"],
     buckets=(0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5, 10),
 )
-QUEUES = ("images", "suggestions", "illustrations")
+QUEUES = ("images", "suggestions", "illustrations", "feedback")
 PURPOSES = ("classify", "suggest", "draw")
 
 
@@ -161,6 +161,7 @@ def work_metrics(conn: Connection) -> list[Metric]:
         ("items", ItemStatus),
         ("suggestions", SuggestionStatus),
         ("illustrations", IllustrationStatus),
+        ("feedback", FeedbackStatus),
     )
     for table, statuses in tables:
         counts = dict.fromkeys((str(s) for s in statuses), 0)

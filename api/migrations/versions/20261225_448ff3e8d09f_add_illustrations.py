@@ -1,7 +1,7 @@
 """add illustrations
 
 Revision ID: 448ff3e8d09f
-Revises: b7d2f4a91c36
+Revises: 64f0200a5dfd
 Create Date: 2026-12-25 03:22:31.346055
 """
 
@@ -12,7 +12,7 @@ from alembic import op
 from sqlalchemy.dialects import postgresql
 
 revision: str = "448ff3e8d09f"
-down_revision: str | Sequence[str] | None = "b7d2f4a91c36"
+down_revision: str | Sequence[str] | None = "64f0200a5dfd"
 branch_labels: str | Sequence[str] | None = None
 depends_on: str | Sequence[str] | None = None
 

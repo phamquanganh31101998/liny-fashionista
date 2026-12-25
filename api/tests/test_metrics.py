@@ -15,7 +15,7 @@ from tests.conftest import ready_item
 
 class FakeRedis:
     def llen(self, queue: str) -> int:
-        return {"images": 3, "suggestions": 0, "illustrations": 0}[queue]
+        return {"images": 3, "suggestions": 0, "illustrations": 0, "feedback": 0}[queue]
 
 
 @pytest.fixture

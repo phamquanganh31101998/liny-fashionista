@@ -85,7 +85,8 @@ footer {
 .tabs button[aria-current="page"] { color: var(--plum); font-weight: 700; }
 .tabs button:focus-visible { outline-offset: -4px; }
 
-.day { display: block; }
+.day { flex-wrap: wrap; gap: 0 0.75rem; }
+.day p { order: 1; flex-basis: 100%; }
 .empty .primary { display: inline-grid; margin-top: 1.25rem; }
 .weather { display: flex; align-items: center; gap: 1rem; margin-bottom: 1.25rem; }
 .weather strong { font-size: 3.5rem; line-height: 1; letter-spacing: -0.04em; }
@@ -141,6 +142,7 @@ dialog::backdrop { background: rgb(42 34 48 / 0.5); }
 .previews img { width: 4.5rem; height: 6rem; object-fit: cover; border-radius: 0.75rem; background: var(--tile); }
 .options { display: flex; flex-wrap: wrap; gap: 0.5rem; }
 .options button { min-height: 2.75rem; padding: 0 1rem; border-radius: 999px; background: var(--tile); }
+.options button[aria-pressed="true"] { background: var(--ink); color: #ffffff; }
 .secondary { min-height: 3.25rem; border-radius: 999px; background: var(--tile); font-weight: 700; }
 .plain { min-height: 2.75rem; color: var(--muted); }
 
