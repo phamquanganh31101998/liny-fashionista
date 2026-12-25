@@ -45,6 +45,7 @@ Loại và trạng thái lưu bằng `text` kèm `CHECK`, không dùng `ENUM` c�
 - **Giới hạn số lần gọi trong 24 giờ** (`AI_DAILY_LIMIT`), đếm từ `ai_calls`, tính cả lần lỗi. Hết lượt, hết tiền hoặc sai key thì món đồ `failed` kèm lý do, ảnh tách nền vẫn giữ để phân loại lại.
 - **AI chọn đồ theo số thứ tự, code kiểm tra lại.** Bộ có món không tồn tại, thiếu món (cần áo với quần hoặc chân váy, hoặc váy liền) hay trùng thì bị bỏ. Không còn bộ nào thì hỏi lại đúng một lần. Luật dựa trên vai trò của loại, nằm ở cả api và worker.
 - **Mong muốn ngoài chủ đề thì bị chặn.** AI xét ngay trong lần gọi chọn đồ (`off_topic`), nên không tốn thêm lần gọi nào; bị chặn thì không hỏi lại. Câu bị chặn vẫn tính một lượt AI. Bản mock không chặn.
+- **Chấm điểm gợi ý bằng luật trong code** (`make eval`), không nhờ AI chấm AI. Luật chỉ bắt lỗi rõ ràng: rét mà thiếu áo ấm, đám cưới mà mặc xuề xoà, chặn nhầm hoặc bỏ sót chủ đề. Bộ có đẹp không thì phải nhờ người xem.
 - **Tránh bộ đã mặc trong 7 ngày và bộ không thích.** AI được dặn, rồi code lọc lại theo món chính (áo, quần, váy): chỉ đổi giày thì vẫn là bộ cũ. Lọc xong không còn bộ nào thì vẫn đưa ra, vì tủ ít đồ mà không gợi ý gì thì tệ hơn.
 - **API lấy thời tiết, worker gọi AI.** Thời tiết từ Open-Meteo (miễn phí cho dự án phi thương mại, phải ghi nguồn), cache 30 phút trong Redis. Không lấy được thì vẫn gợi ý và app báo là thiếu. Ngày lễ âm và dương lịch lấy từ thư viện `holidays`.
 - **Gợi ý có queue riêng** (`suggestions`). Worker lấy luân phiên hai queue, nên vừa thêm 20 ảnh thì gợi ý chỉ phải chờ ảnh đang làm dở.

@@ -41,6 +41,14 @@ AI_DAILY_LIMIT=100    # số lần gọi tối đa trong 24 giờ
 - Khi đang bật OpenAI, `make smoke` cũng gọi thật hai lần.
 - Token và chi phí từng lần gọi nằm trong bảng `ai_calls` (`make psql`).
 
+### Chấm điểm phần gợi ý
+
+```bash
+make eval
+```
+
+Hỏi AI thật các tình huống có sẵn trong [evals.py](worker/app/evals.py) (trời rét, đám cưới, câu ngoài chủ đề...) với một tủ đồ mẫu, rồi chấm bằng luật viết sẵn. Chạy sau khi sửa prompt hoặc đổi model. Không đụng tới tủ đồ của bạn, nhưng tính vào `AI_DAILY_LIMIT` và tốn tiền OpenAI; chi phí được in ở cuối. AI trả lời mỗi lần một khác nên điểm có thể lệch chút ít giữa hai lần chạy. CI không chạy lệnh này vì không có API key.
+
 ## Góp ý
 
 Nút **Góp ý** ở màn hình "Hôm nay". Góp ý được lưu vào Postgres trước, rồi worker tạo thẻ Trello: báo lỗi vào một cột, ý tưởng vào một cột. Để bật phần Trello:
