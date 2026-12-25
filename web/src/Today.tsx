@@ -1,6 +1,7 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { drawOutfit, illustrationUrl, imageUrl, type Item, type Outfit, readToday, setLiked, setWorn, type Today as TodayInfo } from "./api.ts";
+import { drawOutfit, illustrationUrl, type Item, type Outfit, readToday, setLiked, setWorn, type Today as TodayInfo } from "./api.ts";
 import { FeedbackDialog } from "./FeedbackDialog.tsx";
+import { Pieces } from "./Pieces.tsx";
 import { useItems } from "./useItems.ts";
 import { useSuggestion } from "./useSuggestion.ts";
 
@@ -61,14 +62,7 @@ function OutfitCard({ outfit, items, onChanged }: CardProps) {
   return (
     <li>
       {drawn && <img className="illustration" src={illustrationUrl(illustration)} alt={`Minh hoạ bộ ${outfit.title}`} decoding="async" />}
-      <div className="pieces" data-count={items.length}>
-        {items.map((item) => (
-          <figure key={item.id}>
-            <img src={imageUrl(item)} alt="" decoding="async" />
-            <figcaption>{item.category?.name}</figcaption>
-          </figure>
-        ))}
-      </div>
+      <Pieces items={items} />
       <h2>{outfit.title}</h2>
       <p>{outfit.reason}</p>
       <div className="choices">

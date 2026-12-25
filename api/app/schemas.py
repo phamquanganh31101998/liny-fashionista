@@ -149,6 +149,14 @@ class IllustrationIn(BaseModel):
     item_ids: OutfitItems
 
 
+class WornOut(BaseModel):
+    """Có thể có món đã bị xoá khỏi tủ, nên app phải tự kiểm tra."""
+
+    day: date
+    item_ids: list[uuid.UUID]
+    illustration: IllustrationOut | None
+
+
 class RatingIn(BaseModel):
     """`liked` là null để bỏ đánh giá."""
 

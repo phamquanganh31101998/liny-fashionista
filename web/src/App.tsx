@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { SIGNED_OUT } from "./api.ts";
 import { Categories } from "./Categories.tsx";
+import { History } from "./History.tsx";
 import { Login } from "./Login.tsx";
 import { Today } from "./Today.tsx";
 import { Wardrobe } from "./Wardrobe.tsx";
 
-const TABS = { today: "Hôm nay", wardrobe: "Tủ đồ", categories: "Phân loại" };
+const TABS = { today: "Hôm nay", wardrobe: "Tủ đồ", categories: "Phân loại", history: "Lịch sử" };
 
 type Tab = keyof typeof TABS;
 
@@ -32,6 +33,7 @@ export function App() {
       {tab === "today" && <Today onOpenWardrobe={() => open("wardrobe")} />}
       {tab === "wardrobe" && <Wardrobe />}
       {tab === "categories" && <Categories />}
+      {tab === "history" && <History />}
       <nav className="tabs" aria-label="Màn hình">
         {(Object.keys(TABS) as Tab[]).map((name) => (
           <button key={name} type="button" aria-current={tab === name ? "page" : undefined} onClick={() => open(name)}>{TABS[name]}</button>
