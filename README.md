@@ -94,7 +94,7 @@ Gọi qua <http://localhost:8090/api>, thử nhanh bằng [Swagger](http://local
 | `GET` | `/items/{id}/image` | Ảnh gốc |
 | `GET` | `/items/{id}/cutout` | Ảnh đã tách nền (WebP nền trong suốt), có khi `has_cutout` là `true` |
 | `GET` | `/today` | Ngày, dịp lễ và thời tiết. `weather` là `null` nếu không lấy được |
-| `POST` | `/suggestions` | `{"wish"}` → `202`, worker chọn đồ. Tủ chưa đủ một bộ thì trả `409` |
+| `POST` | `/suggestions` | `{"wish"}` → `202`, worker chọn đồ. `wish` không liên quan tới việc mặc gì thì lần gợi ý thành `failed` kèm lý do. Tủ chưa đủ một bộ thì trả `409` |
 | `GET` | `/suggestions/latest` | Lần gợi ý mới nhất của hôm nay, hoặc `null` |
 | `PUT` | `/outfits/worn` | `{"item_ids", "worn"}`: hôm nay có mặc bộ này không |
 | `PUT` | `/outfits/rating` | `{"item_ids", "liked"}`: `true`, `false`, hoặc `null` để bỏ đánh giá |

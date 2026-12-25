@@ -139,7 +139,7 @@ export function Today({ onOpenWardrobe }: { onOpenWardrobe: () => void }) {
               maxLength={300}
               value={wish}
               onChange={(event) => setTyped(event.target.value)}
-              placeholder="Bỏ trống cũng được"
+              placeholder="Vd: đi ăn cưới, trời lạnh, thích màu sáng. Bỏ trống cũng được"
             />
           </label>
           <div role="group" className="filters" aria-label="Ý có sẵn">
