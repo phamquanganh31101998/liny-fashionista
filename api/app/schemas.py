@@ -11,7 +11,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.models import CategoryKind, ItemStatus, SuggestionStatus
+from app.models import CategoryKind, FeedbackKind, ItemStatus, SuggestionStatus
 
 Color = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
 Pattern = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
@@ -152,3 +152,10 @@ class SuggestionOut(BaseModel):
     weather: Weather | None
     outfits: list[Outfit]
     created_at: datetime
+
+
+class FeedbackIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: FeedbackKind
+    message: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]

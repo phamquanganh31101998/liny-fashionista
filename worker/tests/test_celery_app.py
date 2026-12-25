@@ -6,4 +6,5 @@ def test_each_queue_only_gets_its_own_jobs() -> None:
     assert {name: (q.exchange.name, q.routing_key) for name, q in queues.items()} == {
         "images": ("images", "images"),
         "suggestions": ("suggestions", "suggestions"),
+        "feedback": ("feedback", "feedback"),
     }

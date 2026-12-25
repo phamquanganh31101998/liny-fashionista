@@ -21,6 +21,11 @@ class Settings(BaseSettings):
     ai_provider: Literal["mock", "openai"] = "mock"
     openai_api_key: SecretStr = SecretStr("")
     ai_daily_limit: int = Field(default=100, ge=0)  # số lần gọi AI thật trong 24 giờ
+    # Nơi nhận góp ý từ app. Để trống cả bốn thì góp ý chỉ nằm trong database.
+    trello_api_key: SecretStr = SecretStr("")
+    trello_token: SecretStr = SecretStr("")
+    trello_bug_list_id: str = ""
+    trello_idea_list_id: str = ""
     metrics_port: int = 9000  # chỉ cho Prometheus, không mở ra ngoài
 
     @model_validator(mode="after")
@@ -28,6 +33,25 @@ class Settings(BaseSettings):
         if self.ai_provider == "openai" and not self.openai_api_key.get_secret_value().strip():
             raise ValueError("AI_PROVIDER=openai thì phải có OPENAI_API_KEY")
         return self
+
+    @model_validator(mode="after")
+    def trello_is_all_or_nothing(self) -> Self:
+        given = [
+            bool(value.strip())
+            for value in (
+                self.trello_api_key.get_secret_value(),
+                self.trello_token.get_secret_value(),
+                self.trello_bug_list_id,
+                self.trello_idea_list_id,
+            )
+        ]
+        if any(given) and not all(given):
+            raise ValueError("Phải điền đủ cả bốn biến TRELLO_, hoặc để trống hết")
+        return self
+
+    @property
+    def trello_enabled(self) -> bool:
+        return bool(self.trello_api_key.get_secret_value().strip())
 
 
 @lru_cache
