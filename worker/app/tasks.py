@@ -5,9 +5,10 @@ from botocore.exceptions import BotoCoreError, ClientError
 from celery import Task
 from celery.utils.log import get_task_logger
 
-from app import ai, db, storage
+from app import ai, db, storage, trello
 from app.celery_app import app
 from app.classify import classify
+from app.config import get_settings
 from app.cutout import NothingFound, remove_background
 from app.suggest import NoOutfits, suggest
 
@@ -61,6 +62,31 @@ def suggest_outfits(self: Task, suggestion_id: str) -> None:
     except Exception:
         db.fail_suggestion(suggestion_id, "Chưa gợi ý được, thử lại sau")
         raise
+
+
+@app.task(name="send_feedback", bind=True, max_retries=3)
+def send_feedback(self: Task, feedback_id: str) -> None:
+    """Đưa một góp ý lên Trello. Không gửi được thì góp ý vẫn còn, `make feedback` gửi bù."""
+    if not get_settings().trello_enabled:
+        log.warning("Góp ý %s: chưa cấu hình Trello, chỉ lưu trong database", feedback_id)
+        return
+    try:
+        feedback = db.load_feedback(feedback_id)
+        if feedback is None:
+            log.info("Góp ý %s đã lên Trello hoặc không còn, bỏ qua", feedback_id)
+            return
+        url = trello.create_card(feedback)
+    except (psycopg.OperationalError, *trello.TRANSIENT) as exc:
+        if self.request.retries < self.max_retries:
+            raise self.retry(exc=exc, countdown=30 * 2**self.request.retries) from exc
+        db.fail_feedback(feedback_id, str(exc) or type(exc).__name__)
+        raise
+    except Exception as exc:
+        db.fail_feedback(feedback_id, str(exc) or type(exc).__name__)
+        raise
+    # Ngoài khối trên: thẻ đã tạo, thử lại sẽ thành hai thẻ.
+    db.finish_feedback(feedback_id, url)
+    log.info("Góp ý %s: đã tạo thẻ %s", feedback_id, url)
 
 
 def run_steps(item_id: str) -> None:

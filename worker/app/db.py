@@ -214,3 +214,42 @@ def fail_suggestion(suggestion_id: str, message: str) -> None:
             " WHERE id = %s AND status = 'pending'",
             (message, suggestion_id),
         )
+
+
+def load_feedback(feedback_id: str) -> dict[str, Any] | None:
+    """None: không còn, hoặc đã lên Trello."""
+    with connect() as conn:
+        return (
+            conn.cursor(row_factory=dict_row)
+            .execute(
+                "SELECT kind, message, username, to_char(created_at AT TIME ZONE"
+                " 'Asia/Ho_Chi_Minh', 'DD/MM/YYYY HH24:MI') AS sent_at"
+                " FROM feedback WHERE id = %s AND status <> 'sent'",
+                (feedback_id,),
+            )
+            .fetchone()
+        )
+
+
+def finish_feedback(feedback_id: str, card_url: str) -> None:
+    with connect() as conn:
+        conn.execute(
+            "UPDATE feedback SET status = 'sent', error = NULL, card_url = %s WHERE id = %s",
+            (card_url, feedback_id),
+        )
+
+
+def fail_feedback(feedback_id: str, message: str) -> None:
+    with connect() as conn:
+        conn.execute(
+            "UPDATE feedback SET status = 'failed', error = %s WHERE id = %s",
+            (message, feedback_id),
+        )
+
+
+def unsent_feedback() -> list[str]:
+    with connect() as conn:
+        rows = conn.execute(
+            "SELECT id::text FROM feedback WHERE status <> 'sent' ORDER BY created_at"
+        )
+        return [row[0] for row in rows]

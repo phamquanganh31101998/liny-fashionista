@@ -109,6 +109,10 @@ services:
       AI_PROVIDER: ${AI_PROVIDER:-mock}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       AI_DAILY_LIMIT: ${AI_DAILY_LIMIT:-100}
+      TRELLO_API_KEY: ${TRELLO_API_KEY:-}
+      TRELLO_TOKEN: ${TRELLO_TOKEN:-}
+      TRELLO_BUG_LIST_ID: ${TRELLO_BUG_LIST_ID:-}
+      TRELLO_IDEA_LIST_ID: ${TRELLO_IDEA_LIST_ID:-}
     # Cho worker thời gian làm nốt job trước khi bị kill (mặc định chỉ 10s).
     stop_grace_period: 60s
     depends_on:

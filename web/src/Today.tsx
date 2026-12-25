@@ -1,5 +1,6 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
 import { imageUrl, type Item, type Outfit, readToday, setLiked, setWorn, type Today as TodayInfo } from "./api.ts";
+import { FeedbackDialog } from "./FeedbackDialog.tsx";
 import { useItems } from "./useItems.ts";
 import { useSuggestion } from "./useSuggestion.ts";
 
@@ -82,6 +83,7 @@ export function Today({ onOpenWardrobe }: { onOpenWardrobe: () => void }) {
   const { items, error: itemsError, reload: reloadItems } = useItems();
   const { suggestion, busy, error, reload, ask } = useSuggestion();
   const [typed, setTyped] = useState<string | null>(null);
+  const [givingFeedback, setGivingFeedback] = useState(false);
   const wish = typed ?? suggestion?.wish ?? "";
 
   function reloadAll() {
@@ -108,6 +110,7 @@ export function Today({ onOpenWardrobe }: { onOpenWardrobe: () => void }) {
     <main>
       <header className="day">
         <h1>Hôm nay</h1>
+        <button type="button" onClick={() => setGivingFeedback(true)}>Góp ý</button>
         {today && <p>{dayFormat.format(new Date(today.day))}{today.holiday && `, ${today.holiday}`}</p>}
       </header>
 
@@ -156,6 +159,8 @@ export function Today({ onOpenWardrobe }: { onOpenWardrobe: () => void }) {
           <OutfitCard key={outfit.item_ids.join()} outfit={outfit} items={found} onChanged={reload} />
         ))}
       </ul>
+
+      {givingFeedback && <FeedbackDialog onClose={() => setGivingFeedback(false)} />}
     </main>
   );
 }

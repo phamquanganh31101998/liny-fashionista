@@ -160,6 +160,16 @@ async function putOutfit(path: string, body: object): Promise<void> {
   });
 }
 
+export type FeedbackKind = "bug" | "idea";
+
+export async function sendFeedback(kind: FeedbackKind, message: string): Promise<void> {
+  await request("/feedback", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ kind, message }),
+  });
+}
+
 export function imageUrl(item: Item): string {
   return `/api/items/${item.id}/${item.has_cutout ? "cutout" : "image"}`;
 }

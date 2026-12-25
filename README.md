@@ -40,6 +40,17 @@ AI_DAILY_LIMIT=100    # số lần gọi tối đa trong 24 giờ
 - Khi đang bật OpenAI, `make smoke` cũng gọi thật hai lần.
 - Token và chi phí từng lần gọi nằm trong bảng `ai_calls` (`make psql`).
 
+## Góp ý
+
+Nút **Góp ý** ở màn hình "Hôm nay". Góp ý được lưu vào Postgres trước, rồi worker tạo thẻ Trello: báo lỗi vào một cột, ý tưởng vào một cột. Để bật phần Trello:
+
+1. Vào <https://trello.com/power-ups/admin>, tạo một Power-Up rồi lấy **API key**.
+2. Cạnh API key có đường dẫn tạo **token**, cần quyền ghi. Token vào được mọi board của bạn, nên giữ kín như mật khẩu.
+3. Lấy id hai cột: mở một thẻ trong cột, thêm `.json` vào cuối địa chỉ, tìm `idList`.
+4. Điền bốn biến `TRELLO_` trong `.env`, chạy `make up`, rồi `make feedback` để gửi các góp ý đã nhận trước đó.
+
+`make feedback` cũng dùng để gửi bù khi Trello hỏng. Thẻ ghi tên đăng nhập của người gửi.
+
 ## Theo dõi
 
 ```bash
@@ -86,6 +97,7 @@ Gọi qua <http://localhost:8090/api>, thử nhanh bằng [Swagger](http://local
 | `GET` | `/suggestions/latest` | Lần gợi ý mới nhất của hôm nay, hoặc `null` |
 | `PUT` | `/outfits/worn` | `{"item_ids", "worn"}`: hôm nay có mặc bộ này không |
 | `PUT` | `/outfits/rating` | `{"item_ids", "liked"}`: `true`, `false`, hoặc `null` để bỏ đánh giá |
+| `POST` | `/feedback` | `{"kind": "bug" hoặc "idea", "message"}` → `204`, worker đưa lên Trello |
 | `DELETE` | `/suggestions/{id}` | Xoá một lần gợi ý |
 | `PATCH` | `/items/{id}` | Sửa thông tin AI đoán sai. Chỉ sửa được khi `ready`, còn lại trả `409` |
 | `DELETE` | `/items/{id}` | Xoá món đồ và ảnh |

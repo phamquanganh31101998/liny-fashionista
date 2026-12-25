@@ -18,6 +18,7 @@
 - **`ai_calls`**: mỗi lần gọi AI một dòng, để theo dõi token và chi phí. Xoá món đồ thì chi phí vẫn còn.
 - **`suggestions`**: mỗi lần hỏi "hôm nay mặc gì" một dòng, kèm mong muốn, thời tiết, dịp lễ lúc hỏi và các bộ đồ AI chọn (`jsonb`).
 - **`wear_logs`**, **`outfit_ratings`**: bộ đã mặc theo ngày, và bộ thích hoặc không thích. Một bộ được nhận ra bằng danh sách id món đồ đã sắp xếp, không gắn với lần gợi ý nào, nên gợi ý lại đúng bộ đó thì đánh giá vẫn hiện.
+- **`feedback`**: góp ý gửi từ app, trạng thái `pending → sent` hoặc `failed`, kèm địa chỉ thẻ Trello.
 
 Loại và trạng thái lưu bằng `text` kèm `CHECK`, không dùng `ENUM` của Postgres, vì bớt một giá trị trong `ENUM` rất phiền.
 
@@ -45,6 +46,7 @@ Loại và trạng thái lưu bằng `text` kèm `CHECK`, không dùng `ENUM` c�
 - **Tránh bộ đã mặc trong 7 ngày và bộ không thích.** AI được dặn, rồi code lọc lại theo món chính (áo, quần, váy): chỉ đổi giày thì vẫn là bộ cũ. Lọc xong không còn bộ nào thì vẫn đưa ra, vì tủ ít đồ mà không gợi ý gì thì tệ hơn.
 - **API lấy thời tiết, worker gọi AI.** Thời tiết từ Open-Meteo (miễn phí cho dự án phi thương mại, phải ghi nguồn), cache 30 phút trong Redis. Không lấy được thì vẫn gợi ý và app báo là thiếu. Ngày lễ âm và dương lịch lấy từ thư viện `holidays`.
 - **Gợi ý có queue riêng** (`suggestions`). Worker lấy luân phiên hai queue, nên vừa thêm 20 ảnh thì gợi ý chỉ phải chờ ảnh đang làm dở.
+- **Góp ý lưu vào Postgres trước, worker đưa lên Trello sau**, nên Trello hỏng hay chưa cấu hình thì góp ý vẫn còn, `make feedback` gửi bù. Lỗi tạm thời thử lại 3 lần (sau 30, 60, 120 giây). Trello không chống gửi trùng: nếu mất mạng đúng lúc Trello đã tạo thẻ thì có thể ra hai thẻ, chấp nhận được. Key và token nằm ở header, không nằm trong địa chỉ.
 - **Số liệu ở cổng riêng (9000), không phải `/metrics` trên cổng chính**, vì nginx chuyển mọi đường dẫn `/api` ra ngoài. Cổng này chỉ các container trong stack gọi được.
 - **Chi phí AI, số món đồ, hàng đợi do API đọc từ Postgres và Redis** mỗi lần Prometheus hỏi (15 giây), nên restart không mất số. Thời gian chạy job và chờ AI thì worker tự đo, restart là đếm lại từ 0. Cổng số liệu chỉ hợp với một process API mỗi container.
 - **Chi phí là số tự tính** từ token và bảng giá trong [worker/app/ai.py](../worker/app/ai.py). OpenAI đổi giá mà chưa sửa file thì số sẽ lệch.

@@ -6,6 +6,7 @@ requires-python = ">=3.13,<3.14"
 dependencies = [
     "boto3>=1.40",
     "celery[redis]>=5.4",
+    "httpx2>=2.18",
     "numpy>=2.3",
     "onnxruntime>=1.23",
     "openai>=3.76.1",

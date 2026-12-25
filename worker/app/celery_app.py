@@ -17,8 +17,10 @@ app.conf.update(
     task_acks_late=True,
     task_reject_on_worker_lost=True,
     # Các queue api gửi job vào. Worker lấy luân phiên, nên gợi ý không phải chờ hết ảnh.
-    # Phải ghi rõ exchange và khoá: để trống thì cả hai queue đều nhận job của queue mặc định.
-    task_queues=[Queue(n, Exchange(n), routing_key=n) for n in ("images", "suggestions")],
+    # Phải ghi rõ exchange và khoá: để trống thì queue nào cũng nhận job của queue mặc định.
+    task_queues=[
+        Queue(n, Exchange(n), routing_key=n) for n in ("images", "suggestions", "feedback")
+    ],
     task_default_queue="images",
     # Quá giờ thì báo lỗi, vẫn không dừng thì kill. Phải ngắn hơn stop_grace_period (60s).
     task_soft_time_limit=45,
