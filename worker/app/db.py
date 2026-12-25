@@ -98,6 +98,21 @@ def ai_calls_today() -> int:
     return row[0]
 
 
+def last_ai_call() -> int:
+    with connect() as conn:
+        return conn.execute("SELECT coalesce(max(id), 0) FROM ai_calls").fetchone()[0]
+
+
+def ai_usage_since(call_id: int) -> tuple[int, Decimal]:
+    """(số lần gọi để gợi ý, USD) sau lần gọi `call_id`."""
+    with connect() as conn:
+        return conn.execute(
+            "SELECT count(*), coalesce(sum(cost_usd), 0) FROM ai_calls"
+            " WHERE id > %s AND purpose = 'suggest'",
+            (call_id,),
+        ).fetchone()
+
+
 def drawings_today() -> int:
     """Số lần vẽ tranh thật trong 24 giờ qua, tính cả lần lỗi vì có thể đã mất tiền."""
     with connect() as conn:

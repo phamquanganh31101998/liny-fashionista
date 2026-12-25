@@ -2,7 +2,7 @@
 COMPOSE := docker compose
 TEST_DB := postgresql+psycopg://test:test@localhost:5433/fashionista_test
 
-.PHONY: help env up monitoring check-monitoring down logs ps phone smoke try-photos check check-api check-worker check-web test-db migration user users reclassify feedback psql clean
+.PHONY: help env up monitoring check-monitoring down logs ps phone smoke try-photos check check-api check-worker check-web test-db migration user users reclassify feedback eval psql clean
 
 help: ## Liệt kê các lệnh
 	@grep -E '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*?## "}; {printf "  \033[36m%-16s\033[0m %s\n", $$1, $$2}'
@@ -69,6 +69,9 @@ reclassify: ## Phân loại lại bằng AI thật các món đang có kết qu�
 
 feedback: ## Gửi lại lên Trello các góp ý chưa gửi được
 	@$(COMPOSE) exec -T worker python -m app.resend_feedback
+
+eval: ## Chấm điểm phần gợi ý bằng AI thật, trên tủ đồ mẫu (tốn vài xu)
+	@$(COMPOSE) exec -T worker python -m app.evals
 
 psql: ## Mở psql vào database
 	$(COMPOSE) exec postgres sh -c 'psql -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"'
