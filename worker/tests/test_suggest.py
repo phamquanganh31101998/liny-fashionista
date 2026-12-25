@@ -8,7 +8,16 @@ import pytest
 from app import ai
 from app import suggest as module
 from app.db import History
-from app.suggest import NoOutfits, Outfits, describe, is_wearable, mock_suggest, suggest, usable
+from app.suggest import (
+    NoOutfits,
+    OffTopic,
+    Outfits,
+    describe,
+    is_wearable,
+    mock_suggest,
+    suggest,
+    usable,
+)
 
 NOTHING = History([], [], [], [])
 REQUEST = {"day": date(2026, 12, 24), "wish": "", "holiday": None, "weather": None}
@@ -20,10 +29,9 @@ def wardrobe(*kinds: str) -> list[dict]:
     return [{"id": str(n), "category": k, "kind": k} | details for n, k in enumerate(kinds, 1)]
 
 
-def answer(*outfits: list[int]) -> Outfits:
-    return Outfits.model_validate(
-        {"outfits": [{"title": "t", "reason": "r", "items": items} for items in outfits]}
-    )
+def answer(*outfits: list[int], off_topic: bool = False) -> Outfits:
+    chosen = [{"title": "t", "reason": "r", "items": items} for items in outfits]
+    return Outfits.model_validate({"off_topic": off_topic, "outfits": chosen})
 
 
 @pytest.fixture
@@ -123,3 +131,17 @@ def test_worn_outfit_is_better_than_nothing(answers) -> None:
     answers.append(answer([1]))
     history = NOTHING._replace(worn=[(1, ["1"])])
     assert suggest(REQUEST, wardrobe("dress"), history)[0]["item_ids"] == ["1"]
+
+
+@pytest.mark.parametrize("outfits", [[], [[1]]])
+def test_off_topic_wish_is_blocked_after_one_call(answers, outfits) -> None:
+    # Kể cả khi AI vẫn chọn đồ kèm theo.
+    answers += [answer(*outfits, off_topic=True), answer([1])]
+    with pytest.raises(OffTopic, match="chỉ nhận ý về quần áo"):
+        suggest(REQUEST | {"wish": "giải giúp bài toán"}, wardrobe("dress"), NOTHING)
+    assert len(answers) == 1
+
+
+def test_empty_wish_is_never_blocked(answers) -> None:
+    answers.append(answer([1], off_topic=True))
+    assert suggest(REQUEST, wardrobe("dress"), NOTHING)[0]["item_ids"] == ["1"]
