@@ -1,5 +1,5 @@
 import { type FormEvent, useCallback, useEffect, useState } from "react";
-import { imageUrl, type Item, type Outfit, readToday, setLiked, setWorn, type Today as TodayInfo } from "./api.ts";
+import { drawOutfit, illustrationUrl, imageUrl, type Item, type Outfit, readToday, setLiked, setWorn, type Today as TodayInfo } from "./api.ts";
 import { FeedbackDialog } from "./FeedbackDialog.tsx";
 import { useItems } from "./useItems.ts";
 import { useSuggestion } from "./useSuggestion.ts";
@@ -42,7 +42,9 @@ type CardProps = { outfit: Outfit; items: Item[]; onChanged: () => Promise<void>
 function OutfitCard({ outfit, items, onChanged }: CardProps) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const { worn, liked } = outfit;
+  const { worn, liked, illustration } = outfit;
+  const drawing = illustration?.status === "pending";
+  const drawn = illustration?.status === "ready";
 
   async function save(action: Promise<void>) {
     setSaving(true);
@@ -58,6 +60,7 @@ function OutfitCard({ outfit, items, onChanged }: CardProps) {
 
   return (
     <li>
+      {drawn && <img className="illustration" src={illustrationUrl(illustration)} alt={`Minh hoạ bộ ${outfit.title}`} decoding="async" />}
       <div className="pieces" data-count={items.length}>
         {items.map((item) => (
           <figure key={item.id}>
@@ -72,8 +75,13 @@ function OutfitCard({ outfit, items, onChanged }: CardProps) {
         <button type="button" aria-pressed={worn} disabled={saving} onClick={() => void save(setWorn(outfit, !worn))}>Đã mặc</button>
         <button type="button" aria-pressed={liked === true} disabled={saving} onClick={() => void save(setLiked(outfit, liked === true ? null : true))}>Thích</button>
         <button type="button" aria-pressed={liked === false} disabled={saving} onClick={() => void save(setLiked(outfit, liked === false ? null : false))}>Không thích</button>
+        {(!drawn || illustration.is_mock) && (
+          <button type="button" disabled={saving || drawing} onClick={() => void save(drawOutfit(outfit))}>
+            <span role="status">{drawing ? "Đang vẽ…" : illustration ? "Vẽ lại" : "Vẽ minh hoạ"}</span>
+          </button>
+        )}
       </div>
-      {error && <p className="error" role="alert">{error}</p>}
+      {(error ?? illustration?.error) && <p className="error" role="alert">{error ?? illustration?.error}</p>}
     </li>
   );
 }

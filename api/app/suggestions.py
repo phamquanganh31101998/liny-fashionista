@@ -7,6 +7,7 @@ from sqlalchemy import select
 
 from app import queue
 from app.db import Db
+from app.illustrations import find_illustrations
 from app.models import (
     Category,
     CategoryKind,
@@ -85,7 +86,9 @@ def read_latest(db: Db) -> SuggestionOut | None:
     rated = select(OutfitRating.item_ids, OutfitRating.liked)
     rows = db.execute(rated.where(OutfitRating.item_ids.in_(keys)))
     ratings = {row.item_ids: row.liked for row in rows}
+    illustrations = find_illustrations(db, keys)
     for outfit, key in zip(out.outfits, keys, strict=True):
+        outfit.illustration = illustrations.get(key)
         outfit.worn, outfit.liked = key in worn, ratings.get(key)
     if (
         out.status == SuggestionStatus.PENDING

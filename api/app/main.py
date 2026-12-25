@@ -13,6 +13,7 @@ from app.categories import router as categories_router
 from app.clients import ensure_bucket, get_engine, get_redis, get_s3
 from app.config import get_settings
 from app.feedback import router as feedback_router
+from app.illustrations import router as illustrations_router
 from app.items import router as items_router
 from app.metrics import AppCollector, HttpMetrics
 from app.outfits import router as outfits_router
@@ -41,6 +42,7 @@ for router in (
     today_router,
     suggestions_router,
     outfits_router,
+    illustrations_router,
     feedback_router,
 ):
     app.include_router(router, dependencies=[Depends(require_user)])

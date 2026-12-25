@@ -1,7 +1,8 @@
 """Phần dùng chung khi gọi AI: chọn OpenAI hay mock, giới hạn số lần gọi, ghi token và chi phí."""
 
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
 from decimal import Decimal
 from functools import lru_cache
 from typing import Any, Literal, NamedTuple
@@ -47,24 +48,25 @@ class BadAnswer(Exception):
         }
 
 
-class AiResult[T: BaseModel](NamedTuple):
+class AiResult[T](NamedTuple):
     answer: T
     input_tokens: int
     output_tokens: int
     cost_usd: Decimal
 
 
-def run[T: BaseModel](
+def run[T](
     purpose: str,
     *,
     mock: Callable[[], T],
     real: Callable[[], AiResult[T]],
     item_id: str | None = None,
+    model: str = MODEL,
 ) -> T:
     """Gọi AI và ghi lại lần gọi vào ai_calls, kể cả khi lỗi."""
     settings = get_settings()
     is_mock = settings.ai_provider == "mock"
-    model = "mock" if is_mock else MODEL
+    model = "mock" if is_mock else model
     limit = settings.ai_daily_limit
     # Vài worker chạy cùng lúc có thể vượt vài lượt, chấp nhận được.
     if not is_mock and db.ai_calls_today() >= limit:
@@ -99,6 +101,25 @@ def get_client() -> OpenAI:
     return OpenAI(api_key=key, timeout=20, max_retries=0)
 
 
+@contextmanager
+def account_problems() -> Iterator[None]:
+    """Đổi lỗi về tài khoản OpenAI thành câu người dùng hiểu được, và không thử lại."""
+    try:
+        yield
+    except PermissionDeniedError as exc:
+        # Model vẽ tranh thường đòi xác minh tài khoản trước.
+        raise AiUnavailable(
+            "OpenAI chưa cho tài khoản này dùng model, kiểm tra key và mục xác minh tổ chức"
+        ) from exc
+    except AuthenticationError as exc:
+        raise AiUnavailable("OpenAI không nhận API key, cần kiểm tra lại cấu hình") from exc
+    except RateLimitError as exc:
+        # Cùng mã 429 với gọi quá nhanh, nhưng hết tiền thì thử lại cũng vô ích.
+        if exc.code == "insufficient_quota":
+            raise AiUnavailable("Tài khoản OpenAI đã hết tiền, cần nạp thêm") from exc
+        raise
+
+
 def ask[T: BaseModel](
     answer_type: type[T],
     instructions: str,
@@ -107,7 +128,7 @@ def ask[T: BaseModel](
     effort: Literal["low", "medium"] = "low",
     max_output_tokens: int = 2000,  # gồm cả phần suy luận; chặn trên cho chi phí một lần gọi
 ) -> AiResult[T]:
-    try:
+    with account_problems():
         response = get_client().responses.create(
             model=MODEL,
             instructions=instructions,
@@ -124,13 +145,6 @@ def ask[T: BaseModel](
             max_output_tokens=max_output_tokens,
             store=False,
         )
-    except (AuthenticationError, PermissionDeniedError) as exc:
-        raise AiUnavailable("OpenAI không nhận API key, cần kiểm tra lại cấu hình") from exc
-    except RateLimitError as exc:
-        # Cùng mã 429 với gọi quá nhanh, nhưng hết tiền thì thử lại cũng vô ích.
-        if exc.code == "insufficient_quota":
-            raise AiUnavailable("Tài khoản OpenAI đã hết tiền, cần nạp thêm") from exc
-        raise
     return read(answer_type, response)
 
 

@@ -98,6 +98,16 @@ def ai_calls_today() -> int:
     return row[0]
 
 
+def drawings_today() -> int:
+    """Số lần vẽ tranh thật trong 24 giờ qua, tính cả lần lỗi vì có thể đã mất tiền."""
+    with connect() as conn:
+        row = conn.execute(
+            "SELECT count(*) FROM ai_calls WHERE purpose = 'draw'"
+            " AND model <> 'mock' AND created_at > now() - interval '24 hours'"
+        ).fetchone()
+    return row[0]
+
+
 def items_to_reclassify() -> list[tuple[str, str, dict[str, Any]]]:
     """(id, status, kết quả) của món có lần phân loại gần nhất là mock, hoặc lỗi sau tách nền."""
     with connect() as conn:
@@ -213,6 +223,42 @@ def fail_suggestion(suggestion_id: str, message: str) -> None:
             "UPDATE suggestions SET status = 'failed', error = %s"
             " WHERE id = %s AND status = 'pending'",
             (message, suggestion_id),
+        )
+
+
+def load_illustration(illustration_id: str) -> list[dict[str, Any]] | None:
+    """Các món cần vẽ. None: tranh đã xong, hoặc bộ này đã bị xoá."""
+    with connect() as conn:
+        rows = (
+            conn.cursor(row_factory=dict_row)
+            .execute(
+                "SELECT i.cutout_key, c.name AS category, c.kind, i.colors, i.pattern"
+                " FROM illustrations d JOIN items i ON i.id = ANY(d.item_ids)"
+                " LEFT JOIN categories c ON c.id = i.category_id"
+                " WHERE d.id = %s AND d.status = 'pending' ORDER BY i.created_at, i.id",
+                (illustration_id,),
+            )
+            .fetchall()
+        )
+    return rows or None
+
+
+def finish_illustration(illustration_id: str, key: str, is_mock: bool) -> bool:
+    """False: bộ này đã bị xoá trong lúc vẽ."""
+    with connect() as conn:
+        cursor = conn.execute(
+            "UPDATE illustrations SET status = 'ready', image_key = %s, is_mock = %s WHERE id = %s",
+            (key, is_mock, illustration_id),
+        )
+    return cursor.rowcount == 1
+
+
+def fail_illustration(illustration_id: str, message: str) -> None:
+    with connect() as conn:
+        conn.execute(
+            "UPDATE illustrations SET status = 'failed', error = %s"
+            " WHERE id = %s AND status = 'pending'",
+            (message, illustration_id),
         )
 
 

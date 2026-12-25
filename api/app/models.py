@@ -37,17 +37,10 @@ class SuggestionStatus(StrEnum):
     FAILED = "failed"
 
 
-class CategoryKind(StrEnum):
-    """Vai trò của một loại trong bộ đồ, theo thứ tự hiện trong app. Người dùng đặt tên loại tuỳ ý,
-    còn phần gợi ý dựa vào vai trò để biết một bộ đã đủ món chưa."""
-
-    TOP = "top"  # áo mặc trong
-    OUTER = "outer"  # áo khoác ngoài
-    BOTTOM = "bottom"  # quần, chân váy
-    DRESS = "dress"  # váy liền
-    SHOES = "shoes"
-    BAG = "bag"
-    ACCESSORY = "accessory"
+class IllustrationStatus(StrEnum):
+    PENDING = "pending"
+    READY = "ready"
+    FAILED = "failed"
 
 
 class FeedbackKind(StrEnum):
@@ -59,6 +52,19 @@ class FeedbackStatus(StrEnum):
     PENDING = "pending"  # đã lưu, chưa lên Trello
     SENT = "sent"
     FAILED = "failed"
+
+
+class CategoryKind(StrEnum):
+    """Vai trò của một loại trong bộ đồ, theo thứ tự hiện trong app. Người dùng đặt tên loại tuỳ ý,
+    còn phần gợi ý dựa vào vai trò để biết một bộ đã đủ món chưa."""
+
+    TOP = "top"  # áo mặc trong
+    OUTER = "outer"  # áo khoác ngoài
+    BOTTOM = "bottom"  # quần, chân váy
+    DRESS = "dress"  # váy liền
+    SHOES = "shoes"
+    BAG = "bag"
+    ACCESSORY = "accessory"
 
 
 def one_of(column: str, values: type[StrEnum]) -> str:
@@ -216,6 +222,27 @@ class OutfitRating(Base):
     updated_at: Mapped[datetime] = mapped_column(server_default=func.now(), onupdate=func.now())
 
 
+class Illustration(Base):
+    """Tranh nhân vật đầu mèo mặc một bộ đồ. Mỗi bộ một tranh, vẽ rồi thì dùng lại vì tốn tiền.
+    Vẽ lại là xoá dòng cũ và tạo dòng mới, nên tranh của một id không bao giờ đổi."""
+
+    __tablename__ = "illustrations"
+    __table_args__ = (
+        CheckConstraint(one_of("status", IllustrationStatus), name="status"),
+        CheckConstraint("status <> 'ready' OR image_key IS NOT NULL", name="ready_has_image"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(
+        primary_key=True, server_default=text("gen_random_uuid()")
+    )
+    item_ids: Mapped[tuple[uuid.UUID, ...]] = mapped_column(ITEM_IDS, unique=True)
+    status: Mapped[str] = mapped_column(Text, server_default=IllustrationStatus.PENDING.value)
+    error: Mapped[str | None] = mapped_column(Text)
+    image_key: Mapped[str | None] = mapped_column(Text)
+    is_mock: Mapped[bool] = mapped_column(server_default=text("false"))  # tranh giả, vẽ lại được
+    created_at: Mapped[datetime] = mapped_column(server_default=func.now())
+
+
 class Feedback(Base):
     """Góp ý gửi từ app. Lưu ở đây trước rồi worker mới đưa lên Trello, nên Trello hỏng cũng không
     mất góp ý nào."""
@@ -246,7 +273,7 @@ class AiCall(Base):
     id: Mapped[int] = mapped_column(BigInteger, Identity(always=True), primary_key=True)
     # Xoá món đồ thì vẫn giữ lại chi phí.
     item_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("items.id", ondelete="SET NULL"))
-    purpose: Mapped[str] = mapped_column(Text)  # classify, suggest
+    purpose: Mapped[str] = mapped_column(Text)  # classify, suggest, draw
     model: Mapped[str] = mapped_column(Text)
     input_tokens: Mapped[int] = mapped_column(server_default="0")
     output_tokens: Mapped[int] = mapped_column(server_default="0")

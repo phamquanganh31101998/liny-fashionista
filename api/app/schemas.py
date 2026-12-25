@@ -11,7 +11,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.models import CategoryKind, FeedbackKind, ItemStatus, SuggestionStatus
+from app.models import CategoryKind, FeedbackKind, IllustrationStatus, ItemStatus, SuggestionStatus
 
 Color = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=30)]
 Pattern = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]
@@ -106,12 +106,22 @@ class SuggestionIn(BaseModel):
     wish: Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)] = ""
 
 
+class IllustrationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    status: IllustrationStatus
+    error: str | None
+    is_mock: bool
+
+
 class Outfit(BaseModel):
     title: str
     reason: str
     item_ids: list[uuid.UUID]
     worn: bool = False  # trong ngày của lần gợi ý
     liked: bool | None = None
+    illustration: IllustrationOut | None = None
 
 
 def sort_ids(ids: list[uuid.UUID]) -> list[uuid.UUID]:
@@ -131,6 +141,12 @@ class WornIn(BaseModel):
 
     item_ids: OutfitItems
     worn: bool
+
+
+class IllustrationIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    item_ids: OutfitItems
 
 
 class RatingIn(BaseModel):

@@ -39,7 +39,10 @@ export type Today = {
   } | null;
 };
 
-export type Outfit = { title: string; reason: string; item_ids: string[]; worn: boolean; liked: boolean | null };
+/** `is_mock`: tranh giả khi chưa bật OpenAI, vẽ lại được. */
+export type Illustration = { id: string; status: "pending" | "ready" | "failed"; error: string | null; is_mock: boolean };
+
+export type Outfit = { title: string; reason: string; item_ids: string[]; worn: boolean; liked: boolean | null; illustration: Illustration | null };
 
 export type Suggestion = {
   id: string;
@@ -158,6 +161,19 @@ async function putOutfit(path: string, body: object): Promise<void> {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
+}
+
+/** Worker vẽ sau; tranh hiện trong lần gợi ý khi xong. */
+export async function drawOutfit(outfit: Outfit): Promise<void> {
+  await request("/illustrations", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ item_ids: outfit.item_ids }),
+  });
+}
+
+export function illustrationUrl(illustration: Illustration): string {
+  return `/api/illustrations/${illustration.id}/image`;
 }
 
 export type FeedbackKind = "bug" | "idea";

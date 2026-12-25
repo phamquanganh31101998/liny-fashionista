@@ -19,10 +19,12 @@ app.conf.update(
     # Các queue api gửi job vào. Worker lấy luân phiên, nên gợi ý không phải chờ hết ảnh.
     # Phải ghi rõ exchange và khoá: để trống thì queue nào cũng nhận job của queue mặc định.
     task_queues=[
-        Queue(n, Exchange(n), routing_key=n) for n in ("images", "suggestions", "feedback")
+        Queue(n, Exchange(n), routing_key=n)
+        for n in ("images", "suggestions", "illustrations", "feedback")
     ],
     task_default_queue="images",
-    # Quá giờ thì báo lỗi, vẫn không dừng thì kill. Phải ngắn hơn stop_grace_period (60s).
+    # Quá giờ thì báo lỗi, vẫn không dừng thì kill. Phải ngắn hơn stop_grace_period (160s).
+    # Job vẽ tranh có giới hạn riêng, dài hơn.
     task_soft_time_limit=45,
     task_time_limit=55,
     # Worker bị kill đột ngột thì sau 10 phút Redis giao lại job (mặc định 1 tiếng).

@@ -19,6 +19,7 @@ export function useSuggestion() {
   }, []);
 
   const pending = suggestion?.status === "pending";
+  const drawing = suggestion?.outfits.some((outfit) => outfit.illustration?.status === "pending") ?? false;
   // Đang gửi thì không tải lại, để câu trả lời cũ không đè lên lần hỏi mới.
   useEffect(() => {
     if (asking) return;
@@ -26,12 +27,12 @@ export function useSuggestion() {
       if (!document.hidden) void reload();
     };
     document.addEventListener("visibilitychange", onVisible);
-    const timer = pending ? setInterval(onVisible, POLL_MS) : undefined;
+    const timer = pending || drawing ? setInterval(onVisible, POLL_MS) : undefined;
     return () => {
       document.removeEventListener("visibilitychange", onVisible);
       clearInterval(timer);
     };
-  }, [asking, pending, reload]);
+  }, [asking, pending, drawing, reload]);
 
   useEffect(() => void reload(), [reload]);
 

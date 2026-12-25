@@ -99,6 +99,7 @@ p.weather { display: block; }
 
 .outfits { display: grid; gap: 2rem; list-style: none; }
 .outfits h2 { margin: 0.75rem 0 0.125rem; }
+.illustration { display: block; width: 100%; aspect-ratio: 2 / 3; object-fit: cover; margin-bottom: 0.25rem; border-radius: 1rem; background: var(--tile); }
 .pieces { display: grid; grid-template-columns: repeat(6, 1fr); gap: 0.25rem; overflow: hidden; border-radius: 1rem; }
 .pieces figure { grid-column: span 2; margin: 0; padding: 0.75rem 0.5rem 0.5rem; text-align: center; background: var(--tile); }
 .pieces[data-count="1"] figure { grid-column: span 6; }
