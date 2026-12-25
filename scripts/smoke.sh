@@ -70,6 +70,20 @@ suggestion=$(sed -E 's/^\{"id":"([^"]+)".*/\1/' <<<"$created")
 wait_ready suggestions/latest
 echo "OK  suggestion"
 
+# Tranh thật tốn tiền nên chỉ thử với mock.
+if [ "$(docker compose exec -T worker printenv AI_PROVIDER)" = mock ]; then
+  api --json "{\"item_ids\":[\"$item\"]}" "$web/api/illustrations"
+  for _ in $(seq 60); do
+    latest=$(api "$web/api/suggestions/latest")
+    drawing=$(sed -nE 's/.*"illustration":\{"id":"([^"]+)","status":"ready".*/\1/p' <<<"$latest")
+    if [ -n "$drawing" ]; then break; fi
+    sleep 1
+  done
+  if [ -z "$drawing" ]; then echo "LỖI: worker không vẽ xong: $latest" >&2; exit 1; fi
+  api -o /dev/null "$web/api/illustrations/$drawing/image"
+  echo "OK  illustration"
+fi
+
 # Đánh dấu rồi bỏ đánh dấu, để không để lại gì trong lịch sử mặc và gu.
 mark() { api -X PUT --json "{\"item_ids\":[\"$item\"],\"$2\":$3}" "$web/api/outfits/$1"; }
 mark worn worn true

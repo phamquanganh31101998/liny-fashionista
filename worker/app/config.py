@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     ai_provider: Literal["mock", "openai"] = "mock"
     openai_api_key: SecretStr = SecretStr("")
     ai_daily_limit: int = Field(default=100, ge=0)  # số lần gọi AI thật trong 24 giờ
+    ai_image_daily_limit: int = Field(default=5, ge=0)  # số lần vẽ tranh thật trong 24 giờ
     metrics_port: int = 9000  # chỉ cho Prometheus, không mở ra ngoài
 
     @model_validator(mode="after")

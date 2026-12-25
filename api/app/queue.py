@@ -28,3 +28,9 @@ def enqueue_suggestion(suggestion_id: uuid.UUID) -> None:
     get_celery().send_task(
         "suggest_outfits", args=[str(suggestion_id)], queue="suggestions", retry=False
     )
+
+
+def enqueue_illustration(illustration_id: uuid.UUID) -> None:
+    get_celery().send_task(
+        "draw_outfit", args=[str(illustration_id)], queue="illustrations", retry=False
+    )

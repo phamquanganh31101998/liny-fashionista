@@ -109,8 +109,9 @@ services:
       AI_PROVIDER: ${AI_PROVIDER:-mock}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       AI_DAILY_LIMIT: ${AI_DAILY_LIMIT:-100}
+      AI_IMAGE_DAILY_LIMIT: ${AI_IMAGE_DAILY_LIMIT:-5}
     # Cho worker thời gian làm nốt job trước khi bị kill (mặc định chỉ 10s).
-    stop_grace_period: 60s
+    stop_grace_period: 160s # job lâu nhất là vẽ tranh, tối đa 150s
     depends_on:
       redis:
         condition: service_healthy

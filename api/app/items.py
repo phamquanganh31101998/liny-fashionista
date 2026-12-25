@@ -9,7 +9,7 @@ from app import queue, storage
 from app.categories import get_category
 from app.db import Db
 from app.images import UnsupportedImage, normalize
-from app.models import Item, ItemStatus
+from app.models import Illustration, Item, ItemStatus
 from app.schemas import ItemOut, ItemPatch
 
 log = logging.getLogger(__name__)
@@ -128,5 +128,11 @@ def delete_item(item_id: uuid.UUID, db: Db) -> None:
     ).one_or_none()
     if keys is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Không tìm thấy món đồ")
+    # Bộ có món này không hiện nữa, nên tranh của nó cũng thành thừa.
+    drawings = db.scalars(
+        delete(Illustration)
+        .where(Illustration.item_ids.contains([item_id]))
+        .returning(Illustration.image_key)
+    ).all()
     db.commit()
-    delete_files(*keys)
+    delete_files(*keys, *drawings)

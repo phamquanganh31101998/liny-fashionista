@@ -18,6 +18,7 @@
 - **`ai_calls`**: mỗi lần gọi AI một dòng, để theo dõi token và chi phí. Xoá món đồ thì chi phí vẫn còn.
 - **`suggestions`**: mỗi lần hỏi "hôm nay mặc gì" một dòng, kèm mong muốn, thời tiết, dịp lễ lúc hỏi và các bộ đồ AI chọn (`jsonb`).
 - **`wear_logs`**, **`outfit_ratings`**: bộ đã mặc theo ngày, và bộ thích hoặc không thích. Một bộ được nhận ra bằng danh sách id món đồ đã sắp xếp, không gắn với lần gợi ý nào, nên gợi ý lại đúng bộ đó thì đánh giá vẫn hiện.
+- **`illustrations`**: tranh đầu mèo, mỗi bộ đồ (danh sách id món đồ đã sắp xếp) một tranh. Xoá một món thì xoá luôn các tranh có món đó.
 
 Loại và trạng thái lưu bằng `text` kèm `CHECK`, không dùng `ENUM` của Postgres, vì bớt một giá trị trong `ENUM` rất phiền.
 
@@ -35,7 +36,7 @@ Loại và trạng thái lưu bằng `text` kèm `CHECK`, không dùng `ENUM` c�
 - **Ảnh được chuẩn hoá ngay lúc nhận:** xoay đúng chiều, thu về tối đa 2048px, lưu JPEG và bỏ EXIF. Ảnh chụp ở nhà có toạ độ GPS, nên không bao giờ lưu file gốc.
 - **Không gửi được job thì xoá luôn món đồ vừa tạo** và trả `503`, thay vì để nó chờ mãi.
 - **Tách nền chạy trên CPU của mình**, bằng model IS-Net của rembg, không tốn tiền API. Worker gọi thẳng `onnxruntime` thay vì cài `rembg`: cùng model, nhưng ít RAM và thư viện hơn (số đo ở dưới). Model đóng sẵn trong image, có kiểm tra checksum.
-- **Job chạy lại được nhiều lần** mà không hỏng dữ liệu. Tắt worker bình thường thì làm nốt job đang chạy, job còn lại chờ trong Redis; bị kill đột ngột thì sau 10 phút job được giao lại. Lỗi kết nối thử lại 3 lần (sau 5, 10, 20 giây), lỗi khác thì `failed` ngay. Job quá 45 giây bị dừng; nếu phải kill ở giây 55 thì món đồ kẹt ở `processing`, cần xoá và chụp lại.
+- **Job chạy lại được nhiều lần** mà không hỏng dữ liệu. Tắt worker bình thường thì làm nốt job đang chạy, job còn lại chờ trong Redis; bị kill đột ngột thì sau 10 phút job được giao lại. Lỗi kết nối thử lại 3 lần (sau 5, 10, 20 giây), lỗi khác thì `failed` ngay. Job quá 45 giây bị dừng (vẽ tranh thì 140 giây); nếu phải kill ở giây 55 thì món đồ kẹt ở `processing`, cần xoá và chụp lại.
 - **Phân loại luôn trả về một dạng cố định** (`Classification` trong [worker/app/classify.py](../worker/app/classify.py)), dù là mock hay AI thật. AI chọn loại theo số thứ tự trong bảng `categories`; không loại nào hợp thì để trống. Loại người dùng tự chọn lúc chụp thì AI không ghi đè.
 - **Mỗi lần phân loại ghi một dòng vào `ai_calls`**, kể cả khi lỗi hoặc dùng mock (`model = 'mock'`, giá 0). Nhờ vậy lọc được món nào đang mang kết quả giả để phân loại lại (`make reclassify`).
 - **Phân loại bằng `gpt-6-luna`**, model rẻ nhất của OpenAI nhận được ảnh (12/2026). Tên model và giá nằm cạnh nhau trong [worker/app/openai_provider.py](../worker/app/openai_provider.py), đổi thì đổi cả hai.
@@ -45,6 +46,8 @@ Loại và trạng thái lưu bằng `text` kèm `CHECK`, không dùng `ENUM` c�
 - **Tránh bộ đã mặc trong 7 ngày và bộ không thích.** AI được dặn, rồi code lọc lại theo món chính (áo, quần, váy): chỉ đổi giày thì vẫn là bộ cũ. Lọc xong không còn bộ nào thì vẫn đưa ra, vì tủ ít đồ mà không gợi ý gì thì tệ hơn.
 - **API lấy thời tiết, worker gọi AI.** Thời tiết từ Open-Meteo (miễn phí cho dự án phi thương mại, phải ghi nguồn), cache 30 phút trong Redis. Không lấy được thì vẫn gợi ý và app báo là thiếu. Ngày lễ âm và dương lịch lấy từ thư viện `holidays`.
 - **Gợi ý có queue riêng** (`suggestions`). Worker lấy luân phiên hai queue, nên vừa thêm 20 ảnh thì gợi ý chỉ phải chờ ảnh đang làm dở.
+- **Vẽ bằng `gpt-image-2.6-flare`, chất lượng thấp, 1024×1536.** Các món được ghép thành một ảnh rồi mới gửi, vì mỗi ảnh gửi lên đều tính tiền. Giá và model nằm trong [worker/app/illustrate.py](../worker/app/illustrate.py).
+- **Vẽ chỉ tự thử lại khi chắc chưa mất tiền** (429, 5xx, lỗi trước khi gọi). Chờ quá 120 giây thì báo lỗi, vì OpenAI có thể đã vẽ và tính tiền. Vẽ có queue riêng, nhưng với `WORKER_CONCURRENCY=1` thì ảnh và gợi ý vẫn phải chờ tranh đang vẽ.
 - **Số liệu ở cổng riêng (9000), không phải `/metrics` trên cổng chính**, vì nginx chuyển mọi đường dẫn `/api` ra ngoài. Cổng này chỉ các container trong stack gọi được.
 - **Chi phí AI, số món đồ, hàng đợi do API đọc từ Postgres và Redis** mỗi lần Prometheus hỏi (15 giây), nên restart không mất số. Thời gian chạy job và chờ AI thì worker tự đo, restart là đếm lại từ 0. Cổng số liệu chỉ hợp với một process API mỗi container.
 - **Chi phí là số tự tính** từ token và bảng giá trong [worker/app/ai.py](../worker/app/ai.py). OpenAI đổi giá mà chưa sửa file thì số sẽ lệch.

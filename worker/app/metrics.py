@@ -39,13 +39,13 @@ TASK_DURATION = Histogram(
     "worker_task_duration_seconds",
     "Thời gian chạy một job",
     ["task", "state"],
-    buckets=(0.25, 0.5, 1, 2, 3, 5, 8, 12, 20, 30, 45, 60),
+    buckets=(0.25, 0.5, 1, 2, 3, 5, 8, 12, 20, 30, 45, 60, 90, 150),
 )
 AI_DURATION = Histogram(
     "worker_ai_call_duration_seconds",
     "Thời gian chờ AI trả lời, kể cả lần lỗi",
     ["purpose"],
-    buckets=(0.5, 1, 2, 3, 5, 8, 12, 16, 20, 25),
+    buckets=(0.5, 1, 2, 3, 5, 8, 12, 16, 20, 25, 40, 60, 90, 120),
 )
 
 started: dict[str, float] = {}
@@ -61,10 +61,10 @@ def clear_old_files(**_: Any) -> None:
 @worker_process_init.connect
 def start_from_zero(**_: Any) -> None:
     """Có sẵn số 0, nếu không increase() bỏ sót job đầu tiên."""
-    for task in ("process_item", "suggest_outfits"):
+    for task in ("process_item", "suggest_outfits", "draw_outfit"):
         for state in ("SUCCESS", "RETRY", "FAILURE"):
             TASK_DURATION.labels(task, state)
-    for purpose in ("classify", "suggest"):
+    for purpose in ("classify", "suggest", "draw"):
         AI_DURATION.labels(purpose)
 
 

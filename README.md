@@ -36,6 +36,7 @@ AI_DAILY_LIMIT=100    # số lần gọi tối đa trong 24 giờ
 ```
 
 - Phân loại: chỉ ảnh **đã tách nền** được gửi cho OpenAI. Gợi ý: chỉ gửi mô tả các món (loại, màu...), thời tiết và mong muốn đã nhập, không gửi ảnh.
+- Vẽ minh hoạ đầu mèo: chỉ khi bấm **Vẽ minh hoạ** dưới một bộ đồ, ước tính 0,03 USD mỗi tranh, tối đa `AI_IMAGE_DAILY_LIMIT` (mặc định 5) lần trong 24 giờ. Tranh được lưu lại, xem lại không tốn tiền. Gửi đi ảnh các món đã tách nền, không gửi ảnh người. OpenAI có thể đòi xác minh tổ chức (Organization settings) trước khi cho dùng model vẽ.
 - `make reclassify` phân loại lại các món đang mang kết quả giả hoặc bị lỗi. Món đã sửa tay được giữ nguyên.
 - Khi đang bật OpenAI, `make smoke` cũng gọi thật hai lần.
 - Token và chi phí từng lần gọi nằm trong bảng `ai_calls` (`make psql`).
@@ -86,6 +87,8 @@ Gọi qua <http://localhost:8090/api>, thử nhanh bằng [Swagger](http://local
 | `GET` | `/suggestions/latest` | Lần gợi ý mới nhất của hôm nay, hoặc `null` |
 | `PUT` | `/outfits/worn` | `{"item_ids", "worn"}`: hôm nay có mặc bộ này không |
 | `PUT` | `/outfits/rating` | `{"item_ids", "liked"}`: `true`, `false`, hoặc `null` để bỏ đánh giá |
+| `POST` | `/illustrations` | `{"item_ids"}` → `204`, worker vẽ. Đang vẽ hoặc đã có thì không vẽ lại |
+| `GET` | `/illustrations/{id}/image` | Tranh (WebP). `id` nằm trong `outfits[].illustration` của `/suggestions/latest` |
 | `DELETE` | `/suggestions/{id}` | Xoá một lần gợi ý |
 | `PATCH` | `/items/{id}` | Sửa thông tin AI đoán sai. Chỉ sửa được khi `ready`, còn lại trả `409` |
 | `DELETE` | `/items/{id}` | Xoá món đồ và ảnh |
