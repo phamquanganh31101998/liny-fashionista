@@ -150,6 +150,14 @@ export async function setWorn(outfit: Outfit, worn: boolean): Promise<void> {
   await putOutfit("worn", { item_ids: outfit.item_ids, worn });
 }
 
+/** Một bộ đã mặc. Có thể có món đã bị xoá khỏi tủ. */
+export type Worn = Pick<Outfit, "item_ids" | "illustration"> & { day: string };
+
+/** Một năm qua, mới nhất trước. */
+export async function listWorn(): Promise<Worn[]> {
+  return (await request("/outfits/worn")).json();
+}
+
 /** null là bỏ đánh giá. */
 export async function setLiked(outfit: Outfit, liked: boolean | null): Promise<void> {
   await putOutfit("rating", { item_ids: outfit.item_ids, liked });
