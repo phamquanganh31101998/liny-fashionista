@@ -54,7 +54,7 @@ services:
 
   # Object storage tương thích S3. Chưa bật xác thực: CHỈ dùng cho local.
   storage:
-    image: chrislusf/seaweedfs:4.58
+    image: chrislusf/seaweedfs:4.59
     command: ["server", "-dir=/data", "-s3", "-s3.port=8333", "-ip.bind=0.0.0.0", "-volume.max=5"]
     volumes:
       - storagedata:/data
