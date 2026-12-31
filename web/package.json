@@ -13,7 +13,7 @@
     "lint": "oxlint --deny-warnings src"
   },
   "dependencies": {
-    "@fontsource/be-vietnam-pro": "^5.3.1",
+    "@fontsource/be-vietnam-pro": "^6.0.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
